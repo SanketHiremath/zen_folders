@@ -1,4 +1,4 @@
-//! macOS Services provider: "Open in Zen" (declared in Info.plist as `NSMessage = openInZen`).
+//! macOS Services provider: "Open in Zen Folders" (declared in Info.plist as `NSMessage = openInZen`).
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;

@@ -68,12 +68,12 @@ mod tests {
     #[test]
     fn sign_and_verify_round_trip() {
         let t = tempfile::tempdir().unwrap();
-        let f = t.path().join("Zen-1.1.0.dmg");
+        let f = t.path().join("ZenFolders-1.1.0.dmg");
         std::fs::write(&f, vec![42u8; 100_000]).unwrap();
         let (sk, pk) = keygen().unwrap();
         let key = public_key_from_text(&pk).unwrap();
         let sig = sign_file(&f, &sk).unwrap();
-        let sha = format!("{}  Zen-1.1.0.dmg\n", hex(&digest_file(&f).unwrap()));
+        let sha = format!("{}  ZenFolders-1.1.0.dmg\n", hex(&digest_file(&f).unwrap()));
         verify(&f, &sha, &sig, &key).unwrap();
 
         // Tampered file.

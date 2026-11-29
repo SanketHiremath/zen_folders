@@ -18,5 +18,5 @@ icon_size = 112
 text_size = 13
 label_pos = "bottom"
 arrange_by = None
-icon_locations = {"Zen.app": (170, 205), "Applications": (490, 205)}
-hide_extensions = ["Zen.app"]
+icon_locations = {"Zen Folders.app": (170, 205), "Applications": (490, 205)}
+hide_extensions = ["Zen Folders.app"]

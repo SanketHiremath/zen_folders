@@ -22,7 +22,7 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(60)))
         .http_status_as_error(false)
-        .user_agent("Zen-Updater")
+        .user_agent("ZenFolders-Updater")
         .build()
         .new_agent()
 }
@@ -70,7 +70,7 @@ pub fn download(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, u64
     std::fs::create_dir_all(dir)?;
     let sha256 = get_text(&release.sha256_url)?;
     let signature = get_text(&release.sig_url)?;
-    let name = format!("Zen-{}.dmg", release.version);
+    let name = format!("ZenFolders-{}.dmg", release.version);
     let dmg = dir.join(&name);
     let partial = dir.join(format!("{name}.partial"));
     let result = (|| {

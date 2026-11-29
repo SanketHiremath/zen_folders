@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Produces the three files a GitHub release needs for Zen's auto-updater:
-#   target/dist/Zen-<version>.dmg, .dmg.sha256, .dmg.sig
+#   target/dist/ZenFolders-<version>.dmg, .dmg.sha256, .dmg.sig
 # It uploads nothing — create the GitHub release (tag v<version>) and attach these files yourself.
 #
 # Prerequisites (one-time):

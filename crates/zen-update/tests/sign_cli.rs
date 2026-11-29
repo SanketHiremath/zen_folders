@@ -16,11 +16,11 @@ fn keygen_sign_verify() {
     assert_eq!(std::fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600, "private key is owner-only");
     assert!(!run(&["keygen"]).status.success(), "refuses to overwrite an existing key");
 
-    let f = t.path().join("Zen-1.0.1.dmg");
+    let f = t.path().join("ZenFolders-1.0.1.dmg");
     std::fs::write(&f, b"pretend dmg").unwrap();
     let digest = zen_update::digest_file(&f).unwrap();
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
-    std::fs::write(t.path().join("Zen-1.0.1.dmg.sha256"), format!("{hex}  Zen-1.0.1.dmg\n")).unwrap();
+    std::fs::write(t.path().join("ZenFolders-1.0.1.dmg.sha256"), format!("{hex}  ZenFolders-1.0.1.dmg\n")).unwrap();
     assert!(run(&["sign", f.to_str().unwrap()]).status.success());
     let v = run(&["verify", f.to_str().unwrap()]);
     assert!(v.status.success(), "{}", String::from_utf8_lossy(&v.stderr));

@@ -475,7 +475,7 @@ impl Workspace {
     }
 
     fn update_title(&self, window: &mut Window, _cx: &mut Context<Self>) {
-        window.set_window_title(&format!("{} — Zen", self.tab_title(self.active)));
+        window.set_window_title(&format!("{} — Zen Folders", self.tab_title(self.active)));
     }
 
     pub fn focus_view(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -820,7 +820,7 @@ impl Workspace {
 
     fn about(&mut self, _: &About, window: &mut Window, cx: &mut Context<Self>) {
         let detail = format!("Version {}\nA Windows-style file explorer for macOS, built in Rust.", env!("CARGO_PKG_VERSION"));
-        drop(window.prompt(PromptLevel::Info, "Zen Explorer", Some(&detail), &["OK"], cx));
+        drop(window.prompt(PromptLevel::Info, "Zen Folders", Some(&detail), &["OK"], cx));
     }
 
     fn toggle_preview_pane(&mut self, _: &TogglePreviewPane, _: &mut Window, cx: &mut Context<Self>) {

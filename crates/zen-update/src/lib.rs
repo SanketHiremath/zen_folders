@@ -8,7 +8,7 @@ mod net;
 mod release;
 mod verify;
 
-pub use install::{helper_script, install, stage, BUNDLE_ID};
+pub use install::{helper_script, install, stage, APP_NAME, BUNDLE_ID};
 pub use net::{check, download, CheckResult, Downloaded};
 pub use release::{parse_latest, should_offer, Release};
 pub use verify::{digest_file, keygen, public_key_from_text, sign_file, verify};

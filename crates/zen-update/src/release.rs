@@ -42,7 +42,7 @@ pub fn parse_latest(json: &str) -> Result<Option<Release>, crate::UpdateError> {
     if !version.pre.is_empty() {
         return Ok(None);
     }
-    let base = format!("Zen-{version}.dmg");
+    let base = format!("ZenFolders-{version}.dmg");
     let find = |name: &str| r.assets.iter().find(|a| a.name == name).map(|a| a.browser_download_url.clone());
     let (Some(dmg_url), Some(sha256_url), Some(sig_url)) = (find(&base), find(&format!("{base}.sha256")), find(&format!("{base}.sig"))) else {
         return Err(crate::UpdateError::NoAsset);
@@ -69,9 +69,9 @@ mod tests {
     fn parses_github_release() {
         let r = parse_latest(FIXTURE).unwrap().unwrap();
         assert_eq!(r.version, Version::new(1, 1, 0));
-        assert!(r.dmg_url.ends_with("/Zen-1.1.0.dmg"));
-        assert!(r.sha256_url.ends_with("/Zen-1.1.0.dmg.sha256"));
-        assert!(r.sig_url.ends_with("/Zen-1.1.0.dmg.sig"));
+        assert!(r.dmg_url.ends_with("/ZenFolders-1.1.0.dmg"));
+        assert!(r.sha256_url.ends_with("/ZenFolders-1.1.0.dmg.sha256"));
+        assert!(r.sig_url.ends_with("/ZenFolders-1.1.0.dmg.sig"));
         assert!(r.notes.contains("Batch rename"));
         assert_eq!(r.page_url, "https://github.com/example/zen/releases/tag/v1.1.0");
     }
@@ -84,7 +84,7 @@ mod tests {
         assert_eq!(parse_latest(&pre).unwrap(), None);
         let beta = FIXTURE.replace("\"v1.1.0\"", "\"v1.2.0-beta.1\"");
         assert_eq!(parse_latest(&beta).unwrap(), None);
-        let no_sig = FIXTURE.replace("Zen-1.1.0.dmg.sig", "Zen-1.1.0.dmg.asc");
+        let no_sig = FIXTURE.replace("ZenFolders-1.1.0.dmg.sig", "ZenFolders-1.1.0.dmg.asc");
         assert!(matches!(parse_latest(&no_sig), Err(crate::UpdateError::NoAsset)));
     }
 

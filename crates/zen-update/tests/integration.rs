@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 use zen_update::*;
 
 fn fake_app(dir: &Path, version: &str, id: &str) -> PathBuf {
-    let app = dir.join("Zen.app");
+    let app = dir.join(APP_NAME);
     std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     std::fs::write(
         app.join("Contents/Info.plist"),
@@ -23,7 +23,7 @@ fn make_dmg(t: &Path, version: &str, id: &str) -> PathBuf {
     let src = t.join(format!("src-{version}"));
     std::fs::create_dir_all(&src).unwrap();
     fake_app(&src, version, id);
-    let dmg = t.join(format!("Zen-{version}.dmg"));
+    let dmg = t.join(format!("ZenFolders-{version}.dmg"));
     let ok = Command::new("/usr/bin/hdiutil")
         .args(["create", "-quiet", "-fs", "HFS+", "-volname", "ZenTest", "-srcfolder"])
         .arg(&src)
@@ -50,9 +50,9 @@ fn serve(dmg: PathBuf, sha: String, sig: String) -> String {
                 } else {
                     let json = format!(
                         r#"{{"tag_name":"v2.0.0","html_url":"{b2}/page","draft":false,"prerelease":false,"body":"notes",
-"assets":[{{"name":"Zen-2.0.0.dmg","browser_download_url":"{b2}/dl/Zen-2.0.0.dmg"}},
-{{"name":"Zen-2.0.0.dmg.sha256","browser_download_url":"{b2}/dl/Zen-2.0.0.dmg.sha256"}},
-{{"name":"Zen-2.0.0.dmg.sig","browser_download_url":"{b2}/dl/Zen-2.0.0.dmg.sig"}}]}}"#
+"assets":[{{"name":"ZenFolders-2.0.0.dmg","browser_download_url":"{b2}/dl/ZenFolders-2.0.0.dmg"}},
+{{"name":"ZenFolders-2.0.0.dmg.sha256","browser_download_url":"{b2}/dl/ZenFolders-2.0.0.dmg.sha256"}},
+{{"name":"ZenFolders-2.0.0.dmg.sig","browser_download_url":"{b2}/dl/ZenFolders-2.0.0.dmg.sig"}}]}}"#
                     );
                     tiny_http::Response::from_data(json.into_bytes())
                         .with_header(tiny_http::Header::from_bytes(&b"ETag"[..], &b"\"v2\""[..]).unwrap())
@@ -82,7 +82,7 @@ fn check_download_verify_stage_install() {
     let t = t.path().canonicalize().unwrap();
     let dmg = make_dmg(&t, "2.0.0", BUNDLE_ID);
     let (sk, pk) = keygen().unwrap();
-    let sha = format!("{}  Zen-2.0.0.dmg\n", hex(&digest_file(&dmg).unwrap()));
+    let sha = format!("{}  ZenFolders-2.0.0.dmg\n", hex(&digest_file(&dmg).unwrap()));
     let sig = sign_file(&dmg, &sk).unwrap();
     let base = serve(dmg.clone(), sha, sig);
     let cfg = Config { repo: Some("example/zen".into()), public_key: public_key_from_text(&pk), api_base: base };
@@ -108,7 +108,7 @@ fn check_download_verify_stage_install() {
     std::fs::create_dir_all(&apps).unwrap();
     let installed = fake_app(&apps, "1.0.0", BUNDLE_ID);
     let staged = stage(&d.dmg, &installed, "2.0.0").unwrap();
-    assert!(staged.ends_with(".Zen-update-2.0.0.app"));
+    assert!(staged.ends_with(".ZenFolders-update-2.0.0.app"));
     assert!(stage(&d.dmg, &installed, "3.0.0").is_err(), "version mismatch rejected");
 
     // Swap helper: wait for a (short-lived) "Zen" process, then replace the bundle.
@@ -139,7 +139,7 @@ fn tampered_download_is_rejected_and_wrong_bundle_not_staged() {
     std::fs::create_dir_all(&apps).unwrap();
     let installed = fake_app(&apps, "1.0.0", BUNDLE_ID);
     assert!(matches!(stage(&dmg, &installed, "2.0.0"), Err(UpdateError::Stage(_))));
-    assert!(!apps.join(".Zen-update-2.0.0.app").exists());
+    assert!(!apps.join(".ZenFolders-update-2.0.0.app").exists());
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn failed_swap_keeps_the_installed_app() {
     let apps = t.path().join("Applications");
     std::fs::create_dir_all(&apps).unwrap();
     let installed = fake_app(&apps, "1.0.0", BUNDLE_ID);
-    let missing = apps.join(".Zen-update-9.app");
+    let missing = apps.join(".ZenFolders-update-9.app");
     let script = helper_script(&missing, &installed, 999_999, false);
     Command::new("/bin/sh").arg("-c").arg(&script).status().unwrap();
     assert_eq!(std::fs::read_to_string(installed.join("Contents/MacOS/zen")).unwrap(), "version 1.0.0", "rolled back");

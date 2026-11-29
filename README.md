@@ -1,30 +1,30 @@
-# Zen Explorer
+# Zen Folders
 
 Open-source, Windows-style file explorer for Mac.
 
 A Windows 11 File Explorer–style file manager for macOS, written in Rust on
 [GPUI](https://gpui.rs) (Zed's GPU-accelerated UI framework).
 
-**Version 1.2.0**
+**Version 1.2.1**
 
 ## Install
 
-Download or build `Zen-1.2.0.dmg`, open it, and drag **Zen** onto **Applications**.
+Download or build `ZenFolders-1.2.1.dmg`, open it, and drag **Zen Folders** onto **Applications**.
 
 The build is ad-hoc signed, not notarized with an Apple Developer ID, so the first launch
 needs right-click → **Open** → **Open** (or System Settings → Privacy & Security → *Open
 Anyway*).
 
 ```bash
-scripts/make-dmg.sh      # → target/dist/Zen-<version>.dmg (+ .sha256)
+scripts/make-dmg.sh      # → target/dist/ZenFolders-<version>.dmg (+ .sha256)
 ```
 
 ## Build & run
 
 ```bash
 cargo run -p zen-app --release      # run directly
-scripts/bundle.sh release           # build target/release/Zen.app
-open target/release/Zen.app
+scripts/bundle.sh release           # build "target/release/Zen Folders.app"
+open "target/release/Zen Folders.app"
 ```
 
 The app icon comes from `crates/zen-app/assets/appicon/AppIcon.svg`. `scripts/make-icon.sh`
@@ -99,8 +99,8 @@ Privacy & Security. When a folder is blocked, Zen shows a button that opens that
 
 ## Milestone 6 features: integration and updates
 
-- **Open in Zen from anywhere:**
-  - Finder right-click → *Quick Actions / Services* → **Open in Zen** (you can give it a
+- **Open in Zen Folders from anywhere:**
+  - Finder right-click → *Quick Actions / Services* → **Open in Zen Folders** (you can give it a
     shortcut in System Settings → Keyboard → Shortcuts → Services)
   - *Open With → Zen* on folders
   - `open -a Zen ~/Projects`, `zen <path>` on the command line, and `zen://open?path=/some/folder`

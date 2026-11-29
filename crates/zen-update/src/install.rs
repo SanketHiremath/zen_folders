@@ -2,7 +2,9 @@ use crate::UpdateError;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const BUNDLE_ID: &str = "dev.zen.explorer";
+pub const BUNDLE_ID: &str = "dev.zen.folders";
+/// The app bundle inside update disk images.
+pub const APP_NAME: &str = "Zen Folders.app";
 
 fn info(app: &Path) -> Option<(String, String)> {
     let v = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
@@ -10,7 +12,7 @@ fn info(app: &Path) -> Option<(String, String)> {
     Some((d.get("CFBundleIdentifier")?.as_string()?.to_owned(), d.get("CFBundleShortVersionString")?.as_string()?.to_owned()))
 }
 
-/// Mounts the verified DMG, copies its Zen.app next to `current_app` as a hidden staging bundle,
+/// Mounts the verified DMG, copies its "Zen Folders.app" next to `current_app` as a hidden staging bundle,
 /// and checks its identity. Returns the staged path.
 pub fn stage(dmg: &Path, current_app: &Path, version: &str) -> Result<PathBuf, UpdateError> {
     let parent = current_app.parent().ok_or_else(|| UpdateError::Stage("no parent folder".into()))?;
@@ -33,14 +35,14 @@ pub fn stage(dmg: &Path, current_app: &Path, version: &str) -> Result<PathBuf, U
         let _ = std::fs::remove_dir(&mount);
         return Err(UpdateError::Stage("the update disk image couldn't be opened".into()));
     }
-    let staged = parent.join(format!(".Zen-update-{version}.app"));
+    let staged = parent.join(format!(".ZenFolders-update-{version}.app"));
     let _ = std::fs::remove_dir_all(&staged);
-    let copied = Command::new("/usr/bin/ditto").arg(mount.join("Zen.app")).arg(&staged).status().map(|s| s.success()).unwrap_or(false);
+    let copied = Command::new("/usr/bin/ditto").arg(mount.join(APP_NAME)).arg(&staged).status().map(|s| s.success()).unwrap_or(false);
     let _ = Command::new("/usr/bin/hdiutil").args(["detach", "-quiet"]).arg(&mount).status();
     let _ = std::fs::remove_dir(&mount);
     if !copied {
         let _ = std::fs::remove_dir_all(&staged);
-        return Err(UpdateError::Stage("Zen.app wasn't found in the update".into()));
+        return Err(UpdateError::Stage("Zen Folders.app wasn't found in the update".into()));
     }
     match info(&staged) {
         Some((id, v)) if id == BUNDLE_ID && v == version => Ok(staged),

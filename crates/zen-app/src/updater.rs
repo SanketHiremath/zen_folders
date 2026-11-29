@@ -100,7 +100,7 @@ impl Workspace {
                     Ok(None) => {
                         ws.update = UpdateState::Idle;
                         if manual {
-                            ws.notify_dialog(window_handle, "You're up to date", &format!("Zen {CURRENT} is the newest version."), cx);
+                            ws.notify_dialog(window_handle, "You're up to date", &format!("Zen Folders {CURRENT} is the newest version."), cx);
                         }
                     }
                     Err(e) => {
@@ -127,7 +127,7 @@ impl Workspace {
     pub fn install_update(&mut self, cx: &mut Context<Self>) {
         let UpdateState::Available(rel) = self.update.clone() else { return };
         let Some(app) = current_app() else {
-            self.update = UpdateState::Error("Updates only work in the installed Zen.app".into());
+            self.update = UpdateState::Error("Updates only work in the installed Zen Folders app".into());
             cx.notify();
             return;
         };
@@ -240,7 +240,7 @@ impl Workspace {
             UpdateState::Available(rel) => {
                 let page = rel.page_url.clone();
                 (
-                    format!("Zen {} is available.", rel.version),
+                    format!("Zen Folders {} is available.", rel.version),
                     vec![
                         link("upd-notes", "Release notes", false).on_click(move |_, _, _| {
                             let _ = zen_mac::open(std::path::Path::new(&page));
@@ -251,10 +251,10 @@ impl Workspace {
                     ],
                 )
             }
-            UpdateState::Downloading(rel, f) => (format!("Downloading Zen {}… {}%", rel.version, (f * 100.0) as u32), vec![]),
-            UpdateState::Verifying(rel) => (format!("Verifying Zen {}…", rel.version), vec![]),
+            UpdateState::Downloading(rel, f) => (format!("Downloading Zen Folders {}… {}%", rel.version, (f * 100.0) as u32), vec![]),
+            UpdateState::Verifying(rel) => (format!("Verifying Zen Folders {}…", rel.version), vec![]),
             UpdateState::Ready(rel, _) => (
-                format!("Zen {} is ready. Restart Zen to finish updating.", rel.version),
+                format!("Zen Folders {} is ready. Restart it to finish updating.", rel.version),
                 vec![link("upd-relaunch", "Relaunch now", true).on_click(cx.listener(|ws, _, _, cx| ws.relaunch_into_update(cx))).into_any_element()],
             ),
             UpdateState::Error(e) => (

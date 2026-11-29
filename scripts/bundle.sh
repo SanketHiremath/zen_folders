@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds Zen.app into target/<profile>/Zen.app.  Usage: scripts/bundle.sh [debug|release]
+# Builds "Zen Folders.app" into target/<profile>/.  Usage: scripts/bundle.sh [debug|release]
 set -euo pipefail
 PROFILE="${1:-release}"
 cd "$(dirname "$0")/.."
 if [ "$PROFILE" = "release" ]; then cargo build --release -p zen-app; else cargo build -p zen-app; fi
-APP="target/$PROFILE/Zen.app"
+APP="target/$PROFILE/Zen Folders.app"
 VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -14,15 +14,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Zen</string>
-  <key>CFBundleDisplayName</key><string>Zen Explorer</string>
-  <key>CFBundleIdentifier</key><string>dev.zen.explorer</string>
+  <key>CFBundleName</key><string>Zen Folders</string>
+  <key>CFBundleDisplayName</key><string>Zen Folders</string>
+  <key>CFBundleIdentifier</key><string>dev.zen.folders</string>
   <key>CFBundleExecutable</key><string>zen</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
-  <key>NSHumanReadableCopyright</key><string>Zen Explorer $VERSION</string>
+  <key>NSHumanReadableCopyright</key><string>Zen Folders $VERSION</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
@@ -32,9 +32,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSDownloadsFolderUsageDescription</key><string>Zen browses your Downloads folder.</string>
   <key>NSServices</key>
   <array><dict>
-    <key>NSMenuItem</key><dict><key>default</key><string>Open in Zen</string></dict>
+    <key>NSMenuItem</key><dict><key>default</key><string>Open in Zen Folders</string></dict>
     <key>NSMessage</key><string>openInZen</string>
-    <key>NSPortName</key><string>Zen</string>
+    <key>NSPortName</key><string>Zen Folders</string>
     <key>NSRequiredContext</key><dict/>
     <key>NSSendTypes</key><array><string>public.file-url</string><string>NSFilenamesPboardType</string></array>
     <key>NSSendFileTypes</key><array><string>public.item</string><string>public.folder</string></array>
@@ -56,7 +56,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   </array>
   <key>CFBundleURLTypes</key>
   <array><dict>
-    <key>CFBundleURLName</key><string>dev.zen.explorer.open</string>
+    <key>CFBundleURLName</key><string>dev.zen.folders.open</string>
     <key>CFBundleURLSchemes</key><array><string>zen</string></array>
   </dict></array>
 </dict></plist>

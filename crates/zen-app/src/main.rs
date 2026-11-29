@@ -1,4 +1,4 @@
-//! Zen Explorer — a fast, Windows-Explorer-style file manager for macOS.
+//! Zen Folders — a fast, Windows-Explorer-style file manager for macOS.
 
 mod actions;
 mod assets;
@@ -53,13 +53,13 @@ fn main() {
         cx.on_action(|_: &actions::Quit, cx| cx.quit());
         cx.set_menus(vec![
             Menu {
-                name: "Zen".into(),
+                name: "Zen Folders".into(),
                 items: vec![
-                    MenuItem::action("About Zen", actions::About),
+                    MenuItem::action("About Zen Folders", actions::About),
                     MenuItem::action("Check for Updates…", actions::CheckForUpdates),
                     MenuItem::action("Automatically Check for Updates (On/Off)", actions::ToggleAutoUpdate),
                     MenuItem::separator(),
-                    MenuItem::action("Quit Zen", actions::Quit),
+                    MenuItem::action("Quit Zen Folders", actions::Quit),
                 ],
             },
             Menu {
@@ -115,7 +115,7 @@ fn main() {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Zen".into()),
+                    title: Some("Zen Folders".into()),
                     appears_transparent: true,
                     traffic_light_position: Some(point(px(14.), px(14.))),
                 }),

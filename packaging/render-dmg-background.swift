@@ -42,8 +42,8 @@ func text(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColo
     let h = str.size().height
     str.draw(in: NSRect(x: 0, y: y(top) - h, width: W, height: h))
 }
-text("Zen Explorer", 28, .bold, rgb(0x16213F), top: 34)
-text("Drag Zen to your Applications folder to install", 14, .regular, rgb(0x55648A), top: 74)
+text("Zen Folders", 28, .bold, rgb(0x16213F), top: 34)
+text("Drag Zen Folders to your Applications folder to install", 14, .regular, rgb(0x55648A), top: 74)
 
 // Arrow between the two icon positions (icons centred at x=170 and x=490, y=205).
 let arrowY = y(205)

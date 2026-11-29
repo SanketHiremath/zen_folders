@@ -1,4 +1,4 @@
-//! Core model for Zen Explorer: directory entries, listing, sorting, grouping,
+//! Core model for Zen Folders: directory entries, listing, sorting, grouping,
 //! filtering, navigation history and path utilities. No UI, no `unsafe`.
 #![forbid(unsafe_code)]
 

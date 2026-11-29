@@ -2,7 +2,7 @@
 name = "zen-app"
 version.workspace = true
 edition.workspace = true
-description = "Zen Explorer — a Windows-style file explorer for macOS"
+description = "Zen Folders — a Windows-style file explorer for macOS"
 
 [[bin]]
 name = "zen"
