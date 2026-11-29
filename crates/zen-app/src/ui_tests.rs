@@ -1017,3 +1017,22 @@ fn notify_only_update_offers_download(cx: &mut TestAppContext) {
     ui.ws_do(|ws, _, cx| ws.install_update(cx));
     assert!(ui.cx.update(|_, cx| matches!(ws.read(cx).update, crate::updater::UpdateState::Idle)));
 }
+
+#[gpui::test]
+fn opening_a_file_updates_the_preview_pane(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.keys("cmd-shift-p");
+    ui.wait(|ui| ui.pane() == "empty", "pane ready");
+    let root = ui.root.clone();
+    // Already-listed folder (selection applied immediately).
+    let targets = crate::open_request::group(&[root.join("report.md")]);
+    ui.ws_do(|ws, w, cx| ws.open_targets(targets, w, cx));
+    ui.wait(|ui| ui.selected() == vec!["report.md"], "selected");
+    ui.wait(|ui| ui.pane() == "text:report.md", "preview follows a selection made by an open request");
+    // Folder that isn't open yet: the tab opens, lists, then selects — like a launch request.
+    std::fs::write(root.join("Beta/inside.txt"), b"hello from beta").unwrap();
+    let targets = crate::open_request::group(&[root.join("Beta/inside.txt")]);
+    ui.ws_do(|ws, w, cx| ws.open_targets(targets, w, cx));
+    ui.wait(|ui| ui.selected() == vec!["inside.txt"], "selected after listing");
+    ui.wait(|ui| ui.pane() == "text:inside.txt", "preview follows a selection applied after listing");
+}

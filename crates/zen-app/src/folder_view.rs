@@ -788,6 +788,8 @@ impl FolderView {
         if let Some(name) = self.pending_rename.take() {
             self.begin_rename_deferred(name, cx);
         }
+        // Tell the Workspace: the preview pane and status bar follow selection changes.
+        cx.emit(FolderEvent::Changed);
         cx.notify();
     }
 
