@@ -1000,3 +1000,20 @@ fn dragging_a_tab_to_the_right_edge_splits(cx: &mut TestAppContext) {
     let s = ui.split().expect("dropping on the zone splits");
     assert_eq!((s.left, s.right), (0, 1));
 }
+
+#[gpui::test]
+fn notify_only_update_offers_download(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    let rel = zen_update::parse_latest(include_str!("../../zen-update/tests/fixtures/latest.json")).unwrap().unwrap();
+    ui.ws_do(|ws, _, cx| {
+        // Repo configured, but no signing key in this build → announce only.
+        ws.update_cfg = zen_update::Config { repo: Some("SanketHiremath/zen_folders".into()), public_key: None, api_base: String::new() };
+        ws.update = crate::updater::UpdateState::Available(rel.clone());
+        cx.notify();
+    });
+    let ws = ui.ws.clone();
+    assert!(!ui.cx.update(|_, cx| ws.read(cx).can_install_update()), "no key: download link, not in-app install");
+    // "Install" falls back to the download page as well; either way the banner clears.
+    ui.ws_do(|ws, _, cx| ws.install_update(cx));
+    assert!(ui.cx.update(|_, cx| matches!(ws.read(cx).update, crate::updater::UpdateState::Idle)));
+}

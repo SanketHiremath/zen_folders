@@ -47,7 +47,7 @@ impl Workspace {
 
     /// Background checks: once shortly after launch, then daily (when enabled and configured).
     pub fn start_update_timer(&mut self, cx: &mut Context<Self>) {
-        if !self.update_cfg.enabled() {
+        if !self.update_cfg.can_check() {
             return;
         }
         cx.spawn(async move |this, cx| {
@@ -64,10 +64,10 @@ impl Workspace {
     }
 
     pub fn check_updates(&mut self, manual: bool, window: Option<&mut Window>, cx: &mut Context<Self>) {
-        if !self.update_cfg.enabled() {
+        if !self.update_cfg.can_check() {
             if manual {
                 if let Some(w) = window {
-                    drop(w.prompt(PromptLevel::Info, "Updates aren't configured for this build", Some("Set ZEN_UPDATE_REPO and the update public key when building Zen."), &["OK"], cx));
+                    drop(w.prompt(PromptLevel::Info, "Update checks are turned off for this build", Some("This build was made with an empty ZEN_UPDATE_REPO."), &["OK"], cx));
                 }
             }
             return;
@@ -124,8 +124,28 @@ impl Workspace {
     }
 
     /// Download → verify → stage; then offer "Relaunch now".
+    /// Whether the banner can offer in-app install (signed release + key) or only a download link.
+    pub fn can_install_update(&self) -> bool {
+        matches!(&self.update, UpdateState::Available(rel) if self.update_cfg.can_install(rel))
+    }
+
+    /// Opens the release page so the user can download the new version themselves.
+    pub fn open_download_page(&mut self, cx: &mut Context<Self>) {
+        if let UpdateState::Available(rel) = &self.update {
+            if !cfg!(test) {
+                let _ = zen_mac::open(std::path::Path::new(&rel.page_url));
+            }
+        }
+        self.update = UpdateState::Idle;
+        cx.notify();
+    }
+
     pub fn install_update(&mut self, cx: &mut Context<Self>) {
         let UpdateState::Available(rel) = self.update.clone() else { return };
+        if !self.update_cfg.can_install(&rel) {
+            self.open_download_page(cx);
+            return;
+        }
         let Some(app) = current_app() else {
             self.update = UpdateState::Error("Updates only work in the installed Zen Folders app".into());
             cx.notify();
@@ -245,7 +265,11 @@ impl Workspace {
                         link("upd-notes", "Release notes", false).on_click(move |_, _, _| {
                             let _ = zen_mac::open(std::path::Path::new(&page));
                         }).into_any_element(),
-                        link("upd-install", "Install and relaunch", true).on_click(cx.listener(|ws, _, _, cx| ws.install_update(cx))).into_any_element(),
+                        if self.can_install_update() {
+                            link("upd-install", "Install and relaunch", true).on_click(cx.listener(|ws, _, _, cx| ws.install_update(cx))).into_any_element()
+                        } else {
+                            link("upd-download", "Download", true).on_click(cx.listener(|ws, _, _, cx| ws.open_download_page(cx))).into_any_element()
+                        },
                         link("upd-later", "Later", false).on_click(cx.listener(|ws, _, _, cx| ws.dismiss_update(cx))).into_any_element(),
                         link("upd-skip", "Skip this version", false).on_click(cx.listener(|ws, _, _, cx| ws.skip_update(cx))).into_any_element(),
                     ],

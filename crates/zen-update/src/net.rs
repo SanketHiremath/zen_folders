@@ -34,7 +34,7 @@ fn net(e: ureq::Error) -> UpdateError {
 /// Asks GitHub for the latest release. `etag` from a previous check enables a cheap 304 reply
 /// (then `release` is None and the old ETag is returned).
 pub fn check(cfg: &Config, current: &str, etag: Option<&str>) -> Result<CheckResult, UpdateError> {
-    let repo = cfg.repo.as_deref().filter(|_| cfg.public_key.is_some()).ok_or(UpdateError::NotConfigured)?;
+    let repo = cfg.repo.as_deref().ok_or(UpdateError::NotConfigured)?;
     let url = format!("{}/repos/{repo}/releases/latest", cfg.api_base.trim_end_matches('/'));
     let mut req = agent().get(&url).header("Accept", "application/vnd.github+json");
     if let Some(e) = etag {
@@ -67,14 +67,15 @@ fn get_text(url: &str) -> Result<String, UpdateError> {
 /// Downloads the DMG plus its checksum and signature into `dir`.
 /// `progress(done, total)`; partial files are removed on error or cancel.
 pub fn download(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, u64), cancel: &AtomicBool) -> Result<Downloaded, UpdateError> {
+    let assets = release.assets.as_ref().ok_or(UpdateError::NoAsset)?;
     std::fs::create_dir_all(dir)?;
-    let sha256 = get_text(&release.sha256_url)?;
-    let signature = get_text(&release.sig_url)?;
+    let sha256 = get_text(&assets.sha256_url)?;
+    let signature = get_text(&assets.sig_url)?;
     let name = format!("ZenFolders-{}.dmg", release.version);
     let dmg = dir.join(&name);
     let partial = dir.join(format!("{name}.partial"));
     let result = (|| {
-        let resp = agent().get(&release.dmg_url).call().map_err(net)?;
+        let resp = agent().get(&assets.dmg_url).call().map_err(net)?;
         if resp.status().as_u16() != 200 {
             return Err(UpdateError::Network(format!("HTTP {}", resp.status().as_u16())));
         }

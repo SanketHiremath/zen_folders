@@ -10,7 +10,7 @@ mod verify;
 
 pub use install::{helper_script, install, stage, APP_NAME, BUNDLE_ID};
 pub use net::{check, download, CheckResult, Downloaded};
-pub use release::{parse_latest, should_offer, Release};
+pub use release::{parse_latest, should_offer, InstallAssets, Release};
 pub use verify::{digest_file, keygen, public_key_from_text, sign_file, verify};
 
 use std::path::PathBuf;
@@ -47,21 +47,32 @@ pub struct Config {
     pub api_base: String,
 }
 
+/// Where official releases are published.
+pub const DEFAULT_REPO: &str = "SanketHiremath/zen_folders";
+
 /// The public key compiled into this build (empty file ⇒ none).
 const EMBEDDED_KEY: &str = include_str!("../../../packaging/update-public-key.txt");
 
 impl Config {
-    /// Build-time defaults, overridable with `ZEN_UPDATE_REPO` at runtime.
+    /// Build-time defaults (the official repository), overridable with `ZEN_UPDATE_REPO`
+    /// at build or run time; an empty value turns update checks off.
     pub fn from_env() -> Self {
         let repo = std::env::var("ZEN_UPDATE_REPO")
             .ok()
             .or_else(|| option_env!("ZEN_UPDATE_REPO").map(str::to_owned))
-            .filter(|r| r.contains('/'));
+            .unwrap_or_else(|| DEFAULT_REPO.to_owned());
+        let repo = Some(repo).filter(|r| r.contains('/'));
         Config { repo, public_key: public_key_from_text(EMBEDDED_KEY), api_base: "https://api.github.com".into() }
     }
 
-    pub fn enabled(&self) -> bool {
-        self.repo.is_some() && self.public_key.is_some()
+    /// New versions can be looked up and announced (no key needed).
+    pub fn can_check(&self) -> bool {
+        self.repo.is_some()
+    }
+
+    /// Verified in-app installation is possible (needs the embedded public key).
+    pub fn can_install(&self, release: &Release) -> bool {
+        self.can_check() && self.public_key.is_some() && release.assets.is_some()
     }
 }
 

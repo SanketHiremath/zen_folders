@@ -157,6 +157,34 @@ fn failed_swap_keeps_the_installed_app() {
 #[test]
 fn unconfigured_builds_never_check() {
     let cfg = Config { repo: None, public_key: None, api_base: "http://127.0.0.1:9".into() };
-    assert!(!cfg.enabled());
+    assert!(!cfg.can_check());
     assert!(matches!(check(&cfg, "1.0.0", None), Err(UpdateError::NotConfigured)));
+}
+
+#[test]
+fn notify_only_without_key_or_signed_assets() {
+    // A plain release (only a DMG attached) on a repo checked without a public key.
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", server.server_addr().to_ip().unwrap());
+    let b2 = base.clone();
+    std::thread::spawn(move || {
+        for req in server.incoming_requests() {
+            let json = format!(r#"{{"tag_name":"v9.0.0","html_url":"{b2}/releases/tag/v9.0.0","draft":false,"prerelease":false,"body":"big release",
+"assets":[{{"name":"ZenFolders-9.0.0.dmg","browser_download_url":"{b2}/dl/ZenFolders-9.0.0.dmg"}}]}}"#);
+            let _ = req.respond(tiny_http::Response::from_data(json.into_bytes()));
+        }
+    });
+    let cfg = Config { repo: Some("example/zen".into()), public_key: None, api_base: base.clone() };
+    assert!(cfg.can_check());
+    let rel = check(&cfg, "1.2.1", None).unwrap().release.expect("newer version announced");
+    assert_eq!(rel.version.to_string(), "9.0.0");
+    assert_eq!(rel.page_url, format!("{base}/releases/tag/v9.0.0"));
+    assert!(!cfg.can_install(&rel), "no key and no signature: download page only");
+    let err = download(&rel, &std::env::temp_dir(), &mut |_, _| {}, &AtomicBool::new(false));
+    assert!(matches!(err, Err(UpdateError::NoAsset)), "never downloads unsigned updates");
+}
+
+#[test]
+fn default_repo_is_the_official_one() {
+    assert_eq!(DEFAULT_REPO, "SanketHiremath/zen_folders");
 }

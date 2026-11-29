@@ -5,11 +5,11 @@ Open-source, Windows-style file explorer for Mac.
 A Windows 11 File Explorer–style file manager for macOS, written in Rust on
 [GPUI](https://gpui.rs) (Zed's GPU-accelerated UI framework).
 
-**Version 1.2.1**
+**Version 1.2.2**
 
 ## Install
 
-Download or build `ZenFolders-1.2.1.dmg`, open it, and drag **Zen Folders** onto **Applications**.
+Download or build `ZenFolders-1.2.2.dmg`, open it, and drag **Zen Folders** onto **Applications**.
 
 The build is ad-hoc signed, not notarized with an Apple Developer ID, so the first launch
 needs right-click → **Open** → **Open** (or System Settings → Privacy & Security → *Open
@@ -109,10 +109,15 @@ Privacy & Security. When a folder is blocked, Zen shows a button that opens that
     selected.
 - **Share:** right-click → **Share…** or the Share button opens the macOS share sheet
   (AirDrop, Mail, Messages, Notes, …).
-- **Auto-update:** checks GitHub Releases at launch and daily, with a banner offering *Install
-  and relaunch / Later / Skip this version*, plus **Check for Updates…** in the Zen menu. Each
-  download must pass a SHA-256 check and an **Ed25519 signature** check against the public key
-  built into the app before it's installed. The swap keeps a backup and rolls back on failure.
+- **Update notifications:** checks this project's GitHub Releases
+  (`SanketHiremath/zen_folders`) at launch and daily, and with **Check for Updates…** in the
+  Zen Folders menu. When a newer version exists, a banner offers *Release notes · Download ·
+  Later · Skip this version*, and Download opens the release page. Nothing is downloaded or
+  installed by the app in this mode.
+- **Optional in-app install:** once a signing key is set up (below) and a release includes
+  the signed files, the banner offers *Install and relaunch* instead. Each download must pass
+  a SHA-256 check and an **Ed25519 signature** check against the public key built into the
+  app, and the swap keeps a backup and rolls back on failure.
 
 ### Setting up updates
 
@@ -123,7 +128,8 @@ Privacy & Security. When a folder is blocked, Zen shows a button that opens that
 3. Build releases with `ZEN_UPDATE_REPO=owner/repo`, bump `version` in `Cargo.toml`, and run
    `scripts/release.sh`. Attach the three files it lists to a GitHub release tagged `v<version>`.
 
-Until a repository and key are configured, update checks are disabled.
+Without a key, releases are still announced (notify-only). Set `ZEN_UPDATE_REPO=""` at build time
+to turn update checks off entirely.
 
 ## Milestone 4 features: archives, tags, Trash
 
@@ -239,7 +245,7 @@ sizes, eject and undo all run on background threads and report back over channel
 ## Tests & measurements
 
 ```bash
-cargo test --workspace                                            # 139 tests, incl. 37 end-to-end UI tests
+cargo test --workspace                                            # 142 tests, incl. 38 end-to-end UI tests
 cargo test -p zen-devices -- --ignored                            # attaches a real disk image, ejects it
 cargo test --release -p zen-core --test perf -- --ignored --nocapture
 cargo test --release -p zen-preview --test perf -- --ignored --nocapture
