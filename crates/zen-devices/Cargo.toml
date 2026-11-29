@@ -1,0 +1,17 @@
+[package]
+name = "zen-devices"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zen-watch.workspace = true
+thiserror.workspace = true
+objc2.workspace = true
+objc2-foundation = { workspace = true, features = ["NSFileManager", "NSURL", "NSString", "NSArray", "NSDictionary", "NSValue", "NSError", "NSObject"] }
+objc2-app-kit = { workspace = true, features = ["NSWorkspace"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

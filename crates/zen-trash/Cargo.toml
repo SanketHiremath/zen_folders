@@ -1,0 +1,14 @@
+[package]
+name = "zen-trash"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

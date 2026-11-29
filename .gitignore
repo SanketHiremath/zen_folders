@@ -1,0 +1,6 @@
+/target
+.superpowers/
+.DS_Store
+
+# Project planning docs (specs and plans)
+docs/superpowers/

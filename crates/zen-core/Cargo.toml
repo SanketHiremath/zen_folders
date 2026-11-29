@@ -1,0 +1,20 @@
+[package]
+name = "zen-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+compact_str.workspace = true
+natord.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+dirs.workspace = true
+xattr = "1"
+plist = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

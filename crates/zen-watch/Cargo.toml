@@ -1,0 +1,16 @@
+[package]
+name = "zen-watch"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+compact_str.workspace = true
+notify.workspace = true
+crossbeam-channel.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

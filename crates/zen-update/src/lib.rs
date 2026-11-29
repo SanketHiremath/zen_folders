@@ -1,0 +1,71 @@
+//! Self-update from GitHub Releases. Downloads are accepted only if their SHA-256 matches the
+//! published checksum **and** an Ed25519 signature verifies against the public key built into
+//! the app (`packaging/update-public-key.txt`). No `unsafe`.
+#![forbid(unsafe_code)]
+
+mod install;
+mod net;
+mod release;
+mod verify;
+
+pub use install::{helper_script, install, stage, BUNDLE_ID};
+pub use net::{check, download, CheckResult, Downloaded};
+pub use release::{parse_latest, should_offer, Release};
+pub use verify::{digest_file, keygen, public_key_from_text, sign_file, verify};
+
+use std::path::PathBuf;
+
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateError {
+    #[error("Updates aren't configured for this build")]
+    NotConfigured,
+    #[error("Couldn't reach the update server: {0}")]
+    Network(String),
+    #[error("GitHub's rate limit was reached; try again later")]
+    RateLimited,
+    #[error("The latest release is missing its installer files")]
+    NoAsset,
+    #[error("This update couldn't be verified and was not installed")]
+    Verification,
+    #[error("The update couldn't be prepared: {0}")]
+    Stage(String),
+    #[error("Zen can't replace itself here (no write permission). Download the update manually.")]
+    Permission,
+    #[error("cancelled")]
+    Cancelled,
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// Where updates come from and how they are verified.
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// `owner/repo` on GitHub.
+    pub repo: Option<String>,
+    pub public_key: Option<ed25519_dalek::VerifyingKey>,
+    /// API base URL (overridable for tests).
+    pub api_base: String,
+}
+
+/// The public key compiled into this build (empty file ⇒ none).
+const EMBEDDED_KEY: &str = include_str!("../../../packaging/update-public-key.txt");
+
+impl Config {
+    /// Build-time defaults, overridable with `ZEN_UPDATE_REPO` at runtime.
+    pub fn from_env() -> Self {
+        let repo = std::env::var("ZEN_UPDATE_REPO")
+            .ok()
+            .or_else(|| option_env!("ZEN_UPDATE_REPO").map(str::to_owned))
+            .filter(|r| r.contains('/'));
+        Config { repo, public_key: public_key_from_text(EMBEDDED_KEY), api_base: "https://api.github.com".into() }
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.repo.is_some() && self.public_key.is_some()
+    }
+}
+
+/// Download cache: `~/Library/Caches/zen/updates`.
+pub fn cache_dir() -> PathBuf {
+    dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("zen").join("updates")
+}

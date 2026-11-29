@@ -1,0 +1,28 @@
+[package]
+name = "zen-update"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "zen-sign"
+path = "src/bin/zen-sign.rs"
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+ed25519-dalek = "3"
+sha2 = "0.11"
+semver = "1"
+base64 = "0.23"
+getrandom = "0.3"
+plist = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
+tiny_http = "0.12"
+
+[lints]
+workspace = true

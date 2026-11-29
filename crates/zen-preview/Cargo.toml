@@ -1,0 +1,17 @@
+[package]
+name = "zen-preview"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+thiserror.workspace = true
+syntect = { version = "5.3", default-features = false, features = ["parsing", "default-syntaxes", "default-themes", "regex-onig"] }
+lru = "0.19"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

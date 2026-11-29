@@ -1,0 +1,20 @@
+[package]
+name = "zen-search"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+zen-core.workspace = true
+compact_str.workspace = true
+ignore = "0.4"
+grep-searcher = "0.1"
+grep-regex = "0.1"
+grep-matcher = "0.1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
