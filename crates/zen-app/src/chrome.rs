@@ -318,8 +318,17 @@ impl Workspace {
             crumbs.extend(segs);
         }
         let last = crumbs.len() - 1;
+        let copy_text = if is_this_mac(&cur) { String::new() } else { cur.to_string_lossy().into_owned() };
         base.cursor_text()
             .on_click(cx.listener(|this, _, window, cx| this.begin_address_edit(window, cx)))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
+                let text = copy_text.clone();
+                let items = vec![
+                    MenuItem::new("Copy address", move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()))).enabled(!copy_text.is_empty()),
+                    MenuItem::new("Edit address", |ws, w, cx| ws.begin_address_edit(w, cx)),
+                ];
+                this.open_menu(ev.position, items, window, cx);
+            }))
             .child(svg().path(icon("monitor")).size(px(14.)).mr_1().text_color(t.text_muted))
             .children(crumbs.into_iter().enumerate().map(|(i, (label, path))| {
                 let p1 = path.clone();

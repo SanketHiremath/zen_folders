@@ -600,6 +600,7 @@ impl Workspace {
         match ev {
             FolderEvent::Navigate(p) if is_active => self.navigate(p.clone(), window, cx),
             FolderEvent::Navigate(_) => {}
+            FolderEvent::Eject(p) => self.eject(p.clone(), window, cx),
             FolderEvent::OpenFiles(paths) => {
                 let paths = paths.clone();
                 cx.background_executor()

@@ -100,6 +100,8 @@ impl Render for DragPreview {
 #[derive(Clone, Debug)]
 pub enum FolderEvent {
     Navigate(PathBuf),
+    /// Eject button on a This Mac drive tile.
+    Eject(PathBuf),
     OpenFiles(Vec<PathBuf>),
     /// Right-click; `on_item` is false for the empty background.
     ContextMenu { position: Point<Pixels>, on_item: bool },
@@ -1661,6 +1663,8 @@ impl FolderView {
             .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text_muted).mb_3().child("Devices and drives"))
             .child(div().flex().flex_wrap().gap_3().children(self.volumes.iter().enumerate().map(|(i, v)| {
                 let p = v.mount_point.clone();
+                let ep = v.mount_point.clone();
+                let ejectable = v.is_external() && v.ejectable;
                 let frac = v.used_fraction();
                 let icon_el = match icons::icon(&IconKey::Path(v.mount_point.clone()), cx) {
                     Some(im) => img(im).size(px(44.)).into_any_element(),
@@ -1669,6 +1673,7 @@ impl FolderView {
                 div()
                     .id(("vol", i))
                     .w(px(280.))
+                    .overflow_hidden()
                     .p_3()
                     .flex()
                     .gap_3()
@@ -1687,21 +1692,47 @@ impl FolderView {
                     .child(
                         div()
                             .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(div().text_sm().text_color(t.text).child(format!(
-                                "{}{}",
-                                v.name,
-                                if v.read_only { " (read-only)" } else { "" }
-                            )))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(div().flex_1().min_w_0().text_sm().text_color(t.text).truncate().child(format!(
+                                        "{}{}",
+                                        v.name,
+                                        if v.read_only { " (read-only)" } else { "" }
+                                    )))
+                                    .when(ejectable, |d| {
+                                        d.child(
+                                            div()
+                                                .id(("vol-eject", i))
+                                                .flex_none()
+                                                .size(px(20.))
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .rounded_sm()
+                                                .hover(|s| s.bg(t.hover))
+                                                .on_click(cx.listener(move |_, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    cx.emit(FolderEvent::Eject(ep.clone()));
+                                                }))
+                                                .child(svg().path(icon("eject")).size(px(12.)).text_color(t.text_muted)),
+                                        )
+                                    }),
+                            )
                             .child(capacity_bar(frac, t))
-                            .child(div().text_xs().text_color(t.text_muted).child(format!(
-                                "{} free of {} · {}",
+                            .child(div().text_xs().text_color(t.text_muted).truncate().child(format!(
+                                "{} free of {}",
                                 format::size_human(v.free),
                                 format::size_human(v.total),
-                                v.format
-                            ))),
+                            )))
+                            .child(div().text_xs().text_color(t.text_faint).truncate().child(v.format.to_string())),
                     )
             })))
             .into_any_element()
