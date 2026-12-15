@@ -8,7 +8,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use zen_core::paths::unique_name;
 
@@ -193,6 +193,10 @@ fn rename_many(job: &Job, names: &[String]) -> Result<Vec<(PathBuf, PathBuf)>, O
     }
     let mut pairs = Vec::new();
     for (src, name) in job.sources.iter().zip(names) {
+        // An item whose name isn't changing is left exactly as it is, spaces and all.
+        if src.file_name().is_some_and(|n| n.to_string_lossy() == *name) {
+            continue;
+        }
         validate_name(name)?;
         let dst = src.parent().ok_or(OpsError::InvalidName)?.join(name.trim());
         if dst != *src {
@@ -207,7 +211,6 @@ fn rename_many(job: &Job, names: &[String]) -> Result<Vec<(PathBuf, PathBuf)>, O
 /// swap names and change only letter case.
 pub(crate) fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), OpsError> {
     let lower = |p: &Path| p.to_string_lossy().to_lowercase();
-    let sources: HashSet<String> = pairs.iter().map(|(from, _)| lower(from)).collect();
     let mut targets = HashSet::new();
     for (from, to) in pairs {
         let name = || to.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -215,16 +218,14 @@ pub(crate) fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), OpsError> {
         if pairs.iter().any(|(other, _)| other != from && from.starts_with(other)) {
             return Err(OpsError::InvalidName);
         }
-        let occupied = fs::symlink_metadata(to).is_ok() && !same_file(from, to) && !sources.contains(&lower(to));
+        // An existing target is free only if it is one of the items being moved. Matching a
+        // source's name ignoring case isn't enough: a case-sensitive disk can hold both.
+        let occupied = fs::symlink_metadata(to).is_ok() && !pairs.iter().any(|(source, _)| same_file(source, to));
         if occupied || !targets.insert(lower(to)) {
             return Err(OpsError::Exists(name()));
         }
     }
-    let temps: Vec<PathBuf> = pairs
-        .iter()
-        .enumerate()
-        .map(|(i, (from, _))| from.with_file_name(format!(".zen-rename-{}-{i}", std::process::id())))
-        .collect();
+    let temps: Vec<PathBuf> = pairs.iter().map(|(from, _)| unused_temp_name(from)).collect();
     let mut done: Vec<(&Path, &Path)> = Vec::new();
     let first = pairs.iter().zip(&temps).map(|((from, _), tmp)| (from.as_path(), tmp.as_path()));
     let second = pairs.iter().zip(&temps).map(|((_, to), tmp)| (tmp.as_path(), to.as_path()));
@@ -238,6 +239,19 @@ pub(crate) fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), OpsError> {
         done.push((a, b));
     }
     Ok(())
+}
+
+/// A temporary name next to `path` that nothing else is using. Numbered across the whole process,
+/// so renames running at the same time never pick the same one.
+fn unused_temp_name(path: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    loop {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let temp = path.with_file_name(format!(".zen-rename-{}-{n}", std::process::id()));
+        if fs::symlink_metadata(&temp).is_err() {
+            return temp;
+        }
+    }
 }
 
 fn create(job: &Job, name: &str, dir: bool) -> Result<(PathBuf, UndoRecord), OpsError> {

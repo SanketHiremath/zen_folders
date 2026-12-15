@@ -28,23 +28,26 @@ pub fn new_names(items: &[(PathBuf, bool)], rule: &RenameRule) -> Vec<String> {
         .map(|(i, (path, is_dir))| {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let (stem, ext) = split(&name, *is_dir);
-            match rule {
+            let new = match rule {
                 RenameRule::Replace { find, replace } if !find.is_empty() => format!("{}{ext}", stem.replace(find.as_str(), replace)),
                 RenameRule::Number { base, start } if !base.is_empty() => {
                     format!("{base} {}{ext}", u64::from(*start) + i as u64)
                 }
-                _ => name.clone(),
-            }
+                _ => return name,
+            };
+            // The rename trims changed names, so the preview and clash check must see them trimmed.
+            if new == name { name } else { new.trim().to_string() }
         })
         .collect()
 }
 
 /// Why `names` can't be applied, if they can't. `existing` holds the full paths already in the
-/// folder. Names are compared ignoring case, as on a default Mac disk.
+/// folder. Names are compared ignoring case, as on a default Mac disk; only the exact paths being
+/// renamed are free to reuse.
 pub fn check(items: &[(PathBuf, bool)], names: &[String], existing: &HashSet<String>) -> Result<(), String> {
     let key = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
-    let sources: HashSet<String> = items.iter().map(|(p, _)| key(p)).collect();
-    let taken: HashSet<String> = existing.iter().map(|p| p.to_lowercase()).filter(|p| !sources.contains(p)).collect();
+    let sources: HashSet<String> = items.iter().map(|(p, _)| p.to_string_lossy().into_owned()).collect();
+    let taken: HashSet<String> = existing.iter().filter(|p| !sources.contains(*p)).map(|p| p.to_lowercase()).collect();
     let mut targets = HashSet::new();
     let mut changes = false;
     for ((path, _), name) in items.iter().zip(names) {
@@ -101,5 +104,22 @@ mod tests {
         assert!(ok(["", "c.txt"]).is_err());
         assert!(ok(["x/y", "c.txt"]).is_err());
         assert!(ok(["a.txt", "b.txt"]).is_err(), "nothing would change");
+    }
+
+    #[test]
+    fn a_file_differing_only_in_case_from_a_source_is_still_taken() {
+        // Possible on a case-sensitive disk: A.txt is not one of the items being renamed.
+        let it = items(&["a.txt", "b.txt"]);
+        let existing: HashSet<String> = ["a.txt", "A.txt", "b.txt"].map(|n| format!("/d/{n}")).into_iter().collect();
+        assert!(check(&it, &["c.txt".into(), "A.txt".into()], &existing).is_err());
+    }
+
+    #[test]
+    fn new_names_are_trimmed_like_the_rename_itself() {
+        let rule = RenameRule::Number { base: " ".into(), start: 1 };
+        assert_eq!(new_names(&items(&["a.txt"]), &rule), ["1.txt"]);
+        // A name the rule doesn't change keeps its spaces.
+        let rule = RenameRule::Replace { find: "zz".into(), replace: "y".into() };
+        assert_eq!(new_names(&items(&["spaced "]), &rule), ["spaced "]);
     }
 }

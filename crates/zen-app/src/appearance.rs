@@ -250,15 +250,17 @@ impl Workspace {
         };
 
         let chosen = self.state.language;
-        let languages = div().children(LanguageChoice::ALL.map(|choice| {
-            button(choice.label(), choice.label(), chosen == choice, &t)
+        // Ids are by position: both rows have a "System" button, and labels change with language.
+        let languages = div().children(LanguageChoice::ALL.into_iter().enumerate().map(|(i, choice)| {
+            button(("language", i), choice.label(), chosen == choice, &t)
                 .on_click(cx.listener(move |this, _, w, cx| this.set_language(choice, w, cx)))
         }));
         let themes = div().children(
             [(tr("System"), ThemeChoice::System), (tr("Light"), ThemeChoice::Light), (tr("Dark"), ThemeChoice::Dark), (tr("Dark gray"), ThemeChoice::DarkGray)]
                 .into_iter()
-                .map(|(label, choice)| {
-                    button(label, label, a.theme == choice, &t)
+                .enumerate()
+                .map(|(i, (label, choice))| {
+                    button(("theme", i), label, a.theme == choice, &t)
                         .on_click(cx.listener(move |this, _, w, cx| this.change_appearance(w, cx, |a| a.theme = choice)))
                 }),
         );

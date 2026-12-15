@@ -300,3 +300,42 @@ fn rename_many_changes_nothing_if_any_name_is_taken() {
     assert!(a.join("1.txt").exists() && a.join("2.txt").exists() && !a.join("new.txt").exists());
     assert_eq!(fs::read(a.join("keep.txt")).unwrap(), b"keep.txt");
 }
+
+#[test]
+fn rename_many_never_writes_over_a_leftover_temporary_file() {
+    let (_t, a, _b) = setup();
+    fs::write(a.join("1.txt"), b"one").unwrap();
+    // The name another rename of this process would have used for its first item.
+    let other = a.join(format!(".zen-rename-{}-0", std::process::id()));
+    fs::write(&other, b"someone else's file").unwrap();
+    let s = rename_many(&[&a.join("1.txt")], &["new.txt"]);
+    assert!(s.failures.is_empty(), "{:?}", s.failures);
+    assert_eq!(fs::read(&other).unwrap(), b"someone else's file");
+    assert_eq!(fs::read(a.join("new.txt")).unwrap(), b"one");
+}
+
+#[test]
+fn rename_many_leaves_unchanged_names_alone() {
+    let (_t, a, _b) = setup();
+    fs::write(a.join("spaced "), b"s").unwrap();
+    fs::write(a.join("1.txt"), b"one").unwrap();
+    let s = rename_many(&[&a.join("spaced "), &a.join("1.txt")], &["spaced ", "2.txt"]);
+    assert!(s.failures.is_empty(), "{:?}", s.failures);
+    assert!(a.join("spaced ").exists() && a.join("2.txt").exists());
+}
+
+/// Needs a case-sensitive volume: `ZEN_CASE_SENSITIVE_DIR=/Volumes/X cargo test -- --ignored`.
+#[test]
+#[ignore]
+fn rename_many_keeps_a_differently_cased_file_on_a_case_sensitive_disk() {
+    let t = tempfile::tempdir_in(std::env::var("ZEN_CASE_SENSITIVE_DIR").unwrap()).unwrap();
+    let d = t.path();
+    for n in ["a.txt", "A.txt", "b.txt"] {
+        fs::write(d.join(n), n).unwrap();
+    }
+    assert_eq!(fs::read(d.join("a.txt")).unwrap(), b"a.txt", "this volume isn't case-sensitive");
+    let s = rename_many(&[&d.join("a.txt"), &d.join("b.txt")], &["c.txt", "A.txt"]);
+    assert_eq!(s.failures.len(), 1, "the rename should be refused");
+    assert_eq!(fs::read(d.join("A.txt")).unwrap(), b"A.txt");
+    assert!(d.join("a.txt").exists() && d.join("b.txt").exists());
+}

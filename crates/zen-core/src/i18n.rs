@@ -19,8 +19,15 @@ pub enum Lang {
 impl Lang {
     /// The closest supported language for a macOS language id such as `zh-Hans-CN`.
     pub fn from_id(id: &str) -> Lang {
-        match id.split(['-', '_']).next().unwrap_or("") {
-            "zh" => Lang::Zh,
+        let mut parts = id.split(['-', '_']);
+        match parts.next().unwrap_or("") {
+            "zh" => {
+                // Only Simplified Chinese is translated. A script tag decides; without one the
+                // Traditional-script regions mean Traditional.
+                let rest: Vec<&str> = parts.collect();
+                let traditional = rest.contains(&"Hant") || (!rest.contains(&"Hans") && rest.iter().any(|r| matches!(*r, "TW" | "HK" | "MO")));
+                if traditional { Lang::En } else { Lang::Zh }
+            }
             "ja" => Lang::Ja,
             "de" => Lang::De,
             _ => Lang::En,
@@ -117,6 +124,16 @@ mod tests {
         let mut v: Vec<String> = (0..10).map(|i| format!("{{{i}}}")).filter(|p| s.contains(p.as_str())).collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn traditional_chinese_is_not_shown_simplified() {
+        for id in ["zh-Hant-TW", "zh-Hant-HK", "zh-TW", "zh-HK", "zh-MO", "zh_Hant"] {
+            assert_eq!(Lang::from_id(id), Lang::En, "{id}");
+        }
+        for id in ["zh", "zh-Hans-CN", "zh-Hans-HK", "zh-CN", "zh-SG"] {
+            assert_eq!(Lang::from_id(id), Lang::Zh, "{id}");
+        }
     }
 
     #[test]

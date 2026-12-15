@@ -1213,3 +1213,14 @@ fn gear_at_the_top_right_opens_appearance(cx: &mut TestAppContext) {
     ui.cx.run_until_parked();
     assert!(ui.ws_read(|ws| ws.appearance_open));
 }
+
+#[gpui::test]
+fn properties_folder_count_survives_a_language_change(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.keys("home"); // Alpha
+    ui.keys("cmd-i");
+    ui.wait(|ui| ui.ws_read(|ws| ws.props.as_ref().is_some_and(|p| p.size.is_some())), "folder size");
+    zen_core::i18n::set_thread_language(Some(zen_core::i18n::Lang::De));
+    assert_eq!(ui.ws_read(|ws| ws.props.as_ref().and_then(|p| p.subfolders())), Some(0));
+    zen_core::i18n::set_thread_language(None);
+}

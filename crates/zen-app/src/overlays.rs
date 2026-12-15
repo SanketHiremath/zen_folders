@@ -287,9 +287,8 @@ impl Workspace {
             None => svg().path(icon("properties")).size(px(40.)).text_color(t.text_muted).into_any_element(),
         };
         let size = match d.size {
-            Some((bytes, files, folders)) => {
-                // The folder being described isn't counted as one of its own.
-                let folders = folders.saturating_sub(u64::from(d.kind == tr("File folder")));
+            Some((bytes, files, _)) => {
+                let folders = d.subfolders().unwrap_or_default();
                 trf(
                     "{0} ({1} bytes) — {2}, {3}",
                     &[
@@ -333,7 +332,7 @@ impl Workspace {
     }
 }
 
-pub(crate) fn button(id: &'static str, label: &'static str, primary: bool, t: &Theme) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn button(id: impl Into<gpui::ElementId>, label: &'static str, primary: bool, t: &Theme) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .px_3()

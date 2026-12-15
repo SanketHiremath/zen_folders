@@ -1064,12 +1064,12 @@ impl FolderView {
 
     // ------------------------------------------------------------ rename
 
-    /// Starts inline rename of the single selected item.
     /// Every item in the view, selected or not.
     pub fn all_paths(&self) -> Vec<PathBuf> {
         self.entries.iter().map(|e| self.item_path(&e.name)).collect()
     }
 
+    /// Starts inline rename of the selected item, or the batch dialog when several are selected.
     pub fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.selection.len() > 1 {
             if !self.is_trash_view() {

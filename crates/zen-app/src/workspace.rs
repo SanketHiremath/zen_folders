@@ -111,6 +111,8 @@ impl JobView {
 pub struct PropsDialog {
     pub title: String,
     pub kind: String,
+    /// A single folder, whose own entry isn't one of its subfolders.
+    pub is_folder: bool,
     pub location: String,
     pub icon_path: Option<PathBuf>,
     pub created: Option<SystemTime>,
@@ -119,6 +121,13 @@ pub struct PropsDialog {
     pub size: Option<(u64, u64, u64)>,
     pub cancel: Arc<AtomicBool>,
     _task: Option<Task<()>>,
+}
+
+impl PropsDialog {
+    /// Folders inside what's selected, once counted.
+    pub fn subfolders(&self) -> Option<u64> {
+        self.size.map(|(_, _, folders)| folders.saturating_sub(u64::from(self.is_folder)))
+    }
 }
 
 pub struct ClipboardState {
@@ -1753,6 +1762,7 @@ impl Workspace {
         self.props = Some(PropsDialog {
             title,
             kind,
+            is_folder: paths.len() == 1 && std::fs::symlink_metadata(&first).is_ok_and(|m| m.is_dir()),
             location: first.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             icon_path: (paths.len() == 1).then(|| first.clone()),
             created: meta.as_ref().and_then(|m| m.created().ok()),
