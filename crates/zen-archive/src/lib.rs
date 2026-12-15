@@ -30,15 +30,15 @@ pub enum ExtractMode {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ArchiveError {
-    #[error("This archive is damaged or incomplete")]
+    #[error("{}", zen_core::i18n::tr("This archive is damaged or incomplete"))]
     Corrupt(String),
-    #[error("Password-protected archives aren't supported yet")]
+    #[error("{}", zen_core::i18n::tr("Password-protected archives aren't supported yet"))]
     Encrypted,
-    #[error("This archive format isn't supported")]
+    #[error("{}", zen_core::i18n::tr("This archive format isn't supported"))]
     Unsupported,
     #[error("{0}")]
     Io(#[from] io::Error),
-    #[error("cancelled")]
+    #[error("{}", zen_core::i18n::tr("cancelled"))]
     Cancelled,
 }
 

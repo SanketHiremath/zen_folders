@@ -2,9 +2,11 @@
 //! filtering, navigation history and path utilities. No UI, no `unsafe`.
 #![forbid(unsafe_code)]
 
+pub mod batch;
 pub mod entry;
 pub mod format;
 pub mod history;
+pub mod i18n;
 pub mod listing;
 pub mod paths;
 pub mod sort;

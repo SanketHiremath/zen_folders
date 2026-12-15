@@ -34,8 +34,12 @@ already know. It's designed to look modern and feel at home on macOS.
 - **Navigation pane:** your favourite folders, your Mac's disks, USB drives and SD cards, the
   Trash, and your coloured tags, all in one place. Drag its edge to make it wider or narrower.
 - **Three views:** *Details* (with sortable, resizable columns), *List*, and *Icons* in three
-  sizes. You can also group files by type, date or size.
-- **Light and dark mode:** follows your Mac's appearance automatically.
+  sizes, with thumbnails of your photos, videos and PDFs. You can also group files by type,
+  date or size.
+- **Make it yours:** follow your Mac or pick light, dark or dark gray, choose an accent colour
+  and a background tint, or use your own picture as the background (the gear at the top right, or **⌘,**).
+- **Your language:** English, 中文 (simplified Chinese), 日本語 and Deutsch. It follows your
+  Mac's language, or you can pick one in the same window (**⌘,**).
 
 ### Work with two folders at once
 
@@ -71,6 +75,7 @@ already know. It's designed to look modern and feel at home on macOS.
 ### Everyday file tasks
 
 - **Copy, cut, paste, rename and delete,** with a progress window you can pause or cancel.
+- **Rename many files at once:** select them, press **F2**, then replace text or number them.
 - **Undo** (⌘Z) almost anything, even a move or a delete.
 - When a file with the same name already exists, choose **Replace**, **Skip** or **Keep
   both**.
@@ -134,6 +139,7 @@ Drag **Zen Folders** from Applications to the Trash.
 | Rename | F2 |
 | Move to the Trash | ⌘⌫ |
 | Open the selected item | Return |
+| Open a folder in a new tab | Middle-click, or ⌘ double-click |
 | Go to the enclosing folder | ⌫ (Backspace) |
 | Back / forward | ⌘[ / ⌘] |
 | Type a location | ⌘L |

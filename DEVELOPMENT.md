@@ -80,6 +80,13 @@ crates/
 - The UI thread never touches the disk: listing, file operations, folder sizes, eject and
   undo run on background threads and report back over channels.
 
+## Translations
+
+User-facing text goes through `tr`, `trf` or `trn` in `zen_core::i18n`, with the English text as
+the key. Add each new string to `crates/zen-core/src/i18n.txt` as
+`English|中文|日本語|Deutsch`. A test fails if a key used in the code is missing from the catalog
+or a translation's placeholders don't match.
+
 ## Tests
 
 ```bash
@@ -108,6 +115,6 @@ share sheet, Services and drag-out) can't run headlessly and are checked by hand
 ## Known limitations
 
 - Box (rubber-band) selection works in Details and List views, not yet in Icons view.
-- Icons view shows file-type icons rather than photo thumbnails.
+- Thumbnails appear in the Icons views only, not in Details or List.
 - Hovering tag dots doesn't show tag names yet.
 - No Finder Sync extension (needs Developer ID signing).

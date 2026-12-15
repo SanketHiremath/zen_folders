@@ -1,6 +1,7 @@
 //! The window's root view: tabs, navigation, clipboard, file operations, devices, dialogs and
 //! persisted state. Rendering lives in `chrome.rs` and `overlays.rs`.
 
+use zen_core::i18n::{tr, trf, trn};
 use crate::actions::*;
 use crate::folder_view::{is_this_mac, is_trash, this_mac, CutSet, FolderEvent, FolderView, TrashConfig};
 use crate::preview_pane::{PreviewPane, Target};
@@ -146,6 +147,9 @@ pub struct Workspace {
     clipboard: Option<ClipboardState>,
     pub menu: Option<ContextMenu>,
     pub props: Option<PropsDialog>,
+    pub batch: Option<crate::batch_rename::BatchRename>,
+    pub appearance_open: bool,
+    pub appearance_focus: FocusHandle,
     pub banner: Option<(String, Instant)>,
     pub conflict_apply_all: bool,
     pub preview: Entity<PreviewPane>,
@@ -189,7 +193,11 @@ impl Workspace {
     /// Opens the workspace with state loaded from, and saved to, `state_path`.
     pub fn with_state_file(state_path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = AppState::load_from(&state_path);
-        cx.set_global(Theme::for_appearance(window.appearance()));
+        // Before anything builds text.
+        state.language.apply();
+        crate::menus::install(cx);
+        // Replaced below once the saved settings are loaded.
+        cx.set_global(Theme::light());
         if !cx.has_global::<TrashConfig>() {
             let roots = match std::env::var("ZEN_TRASH_DIRS") {
                 Ok(v) if !v.is_empty() => zen_trash::TrashRoots::custom(v.split(':').map(PathBuf::from).collect()),
@@ -231,8 +239,8 @@ impl Workspace {
         });
 
         let preview = cx.new(|_| PreviewPane::new(state.right_pane));
-        let address = cx.new(|cx| TextInput::new("Type a path", cx));
-        let search = cx.new(|cx| TextInput::new("Search", cx));
+        let address = cx.new(|cx| TextInput::new(tr("Type a path"), cx));
+        let search = cx.new(|cx| TextInput::new(tr("Search"), cx));
         let s1 = cx.subscribe_in(&address, window, Self::on_address_event);
         let s2 = cx.subscribe_in(&search, window, |this, _, ev: &InputEvent, window, cx| match ev {
             InputEvent::Changed(q) => this.schedule_search(q.clone(), cx),
@@ -251,8 +259,8 @@ impl Workspace {
                 this.focus_view(window, cx);
             }
         });
-        let s3 = cx.observe_window_appearance(window, |_, window, cx| {
-            cx.set_global(Theme::for_appearance(window.appearance()));
+        let s3 = cx.observe_window_appearance(window, |this, window, cx| {
+            this.apply_appearance(window, cx);
             cx.notify();
         });
         let s4 = cx.on_app_quit(|this, _| {
@@ -285,6 +293,9 @@ impl Workspace {
             clipboard: None,
             menu: None,
             props: None,
+            batch: None,
+            appearance_open: false,
+            appearance_focus: cx.focus_handle(),
             banner: None,
             conflict_apply_all: false,
             preview,
@@ -308,7 +319,7 @@ impl Workspace {
         };
         let tabs = ws.state.tabs.clone();
         for p in tabs {
-            let p = if is_this_mac(&p) || p.is_dir() { p } else { zen_core::paths::home() };
+            let p = if is_this_mac(&p) || is_trash(&p) || p.is_dir() { p } else { zen_core::paths::home() };
             ws.open_tab(p, window, cx);
         }
         ws.active = ws.state.active_tab.min(ws.tabs.len().saturating_sub(1));
@@ -318,6 +329,8 @@ impl Workspace {
             }
         }
         ws.normalize_pairs();
+        ws.apply_native_appearance();
+        ws.apply_appearance(window, cx);
         ws.focus_view(window, cx);
         ws.update_title(window, cx);
         ws.update_preview(cx);
@@ -388,6 +401,15 @@ impl Workspace {
         self.active = self.tabs.len() - 1;
     }
 
+    /// Opens `path` in a new tab behind the current one.
+    pub fn open_in_new_tab(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.active;
+        self.open_tab(path, window, cx);
+        self.active = current;
+        self.schedule_save(cx);
+        cx.notify();
+    }
+
     pub fn activate_tab(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if ix < self.tabs.len() {
             // A grouped pair shows as a split whenever one of its tabs is active.
@@ -454,7 +476,7 @@ impl Workspace {
 
     pub fn tab_title_cx(&self, ix: usize, cx: &App) -> String {
         match self.tabs[ix].view.read(cx).search_text() {
-            Some(q) => format!("{q} — Search results"),
+            Some(q) => trf("{0} — Search results", &[&q]),
             None => self.tab_title(ix),
         }
     }
@@ -462,9 +484,9 @@ impl Workspace {
     pub fn tab_title(&self, ix: usize) -> String {
         let p = self.tabs[ix].history.current();
         if is_this_mac(p) {
-            "This Mac".into()
+            tr("This Mac").into()
         } else if is_trash(p) {
-            "Trash".into()
+            tr("Trash").into()
         } else {
             self.path_label(p)
         }
@@ -484,7 +506,7 @@ impl Workspace {
         self.volumes.iter().find(|v| v.is_root).map(|v| v.name.clone()).unwrap_or_else(|| "Macintosh HD".into())
     }
 
-    fn update_title(&self, window: &mut Window, _cx: &mut Context<Self>) {
+    pub(crate) fn update_title(&self, window: &mut Window, _cx: &mut Context<Self>) {
         window.set_window_title(&format!("{} — Zen Folders", self.tab_title(self.active)));
     }
 
@@ -590,7 +612,7 @@ impl Workspace {
                     let _ = zen_mac::open(&target);
                     self.focus_view(window, cx);
                 } else {
-                    self.show_banner(format!("Zen can't find '{}'. Check the spelling and try again.", text.trim()), cx);
+                    self.show_banner(trf("Zen can't find '{0}'. Check the spelling and try again.", &[&text.trim()]), cx);
                     self.focus_view(window, cx);
                 }
             }
@@ -611,6 +633,8 @@ impl Workspace {
             FolderEvent::Navigate(p) if is_active => self.navigate(p.clone(), window, cx),
             FolderEvent::Navigate(_) => {}
             FolderEvent::Eject(p) => self.eject(p.clone(), window, cx),
+            FolderEvent::OpenInNewTab(p) => self.open_in_new_tab(p.clone(), window, cx),
+            FolderEvent::BatchRename => self.open_batch_rename(window, cx),
             FolderEvent::OpenFiles(paths) => {
                 let paths = paths.clone();
                 cx.background_executor()
@@ -719,7 +743,7 @@ impl Workspace {
         let text = self.search.read(cx).text().to_string();
         let q = Query::parse(&text);
         let header = |label: &'static str| MenuItem::new(label, |_, _, _| {}).enabled(false);
-        let mut items = vec![header("Kind")];
+        let mut items = vec![header(tr("Kind"))];
         for k in Kind::ALL {
             let t = text.clone();
             items.push(
@@ -732,8 +756,8 @@ impl Workspace {
             );
         }
         items.push(MenuItem::separator());
-        items.push(header("Date modified"));
-        for (val, label) in [("today", "Today"), ("thisweek", "This week"), ("thismonth", "This month"), ("thisyear", "This year")] {
+        items.push(header(tr("Date modified")));
+        for (val, label) in [("today", tr("Today")), ("thisweek", tr("This week")), ("thismonth", tr("This month")), ("thisyear", tr("This year"))] {
             let t = text.clone();
             let on = q.get("modified") == Some(val);
             items.push(
@@ -746,8 +770,8 @@ impl Workspace {
             );
         }
         items.push(MenuItem::separator());
-        items.push(header("Size"));
-        for (val, label) in [("empty", "Empty (0 KB)"), ("small", "Small (< 1 MB)"), ("large", "Large (128 MB – 1 GB)"), ("huge", "Huge (> 1 GB)")] {
+        items.push(header(tr("Size")));
+        for (val, label) in [("empty", tr("Empty (0 KB)")), ("small", tr("Small (< 1 MB)")), ("large", tr("Large (128 MB – 1 GB)")), ("huge", tr("Huge (> 1 GB)"))] {
             let t = text.clone();
             let on = q.get("size") == Some(val);
             items.push(
@@ -760,7 +784,7 @@ impl Workspace {
             );
         }
         items.push(MenuItem::separator());
-        items.push(header("Tag"));
+        items.push(header(tr("Tag")));
         for tag in self.favorite_tags.iter().take(8) {
             let t = text.clone();
             let tag = tag.clone();
@@ -778,7 +802,7 @@ impl Workspace {
         let t = text.clone();
         let content_on = q.content.is_some();
         items.push(
-            MenuItem::new("Search file contents", move |ws, _, cx| {
+            MenuItem::new(tr("Search file contents"), move |ws, _, cx| {
                 let mut q = Query::parse(&t);
                 if content_on { q.disable_content() } else { q.enable_content() }
                 ws.set_search_text(q.to_text(), cx);
@@ -789,7 +813,7 @@ impl Workspace {
         let t = text;
         let ign = q.include_ignored;
         items.push(
-            MenuItem::new("Include ignored and hidden files", move |ws, _, cx| {
+            MenuItem::new(tr("Include ignored and hidden files"), move |ws, _, cx| {
                 let mut q = Query::parse(&t);
                 if ign { q.remove("ignored") } else { q.set("ignored", "yes") }
                 ws.set_search_text(q.to_text(), cx);
@@ -830,8 +854,8 @@ impl Workspace {
     }
 
     fn about(&mut self, _: &About, window: &mut Window, cx: &mut Context<Self>) {
-        let detail = format!("Version {}\nA Windows-style file explorer for macOS, built in Rust.", env!("CARGO_PKG_VERSION"));
-        drop(window.prompt(PromptLevel::Info, "Zen Folders", Some(&detail), &["OK"], cx));
+        let detail = trf("Version {0}\nA Windows-style file explorer for macOS, built in Rust.", &[&env!("CARGO_PKG_VERSION")]);
+        drop(window.prompt(PromptLevel::Info, "Zen Folders", Some(&detail), &[tr("OK")], cx));
     }
 
     fn toggle_preview_pane(&mut self, _: &TogglePreviewPane, _: &mut Window, cx: &mut Context<Self>) {
@@ -987,8 +1011,8 @@ impl Workspace {
             let n = summary.failures.len();
             let first = &summary.failures[0];
             let name = first.0.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            if matches!(job.kind, JobKind::Rename { .. } | JobKind::NewFolder { .. } | JobKind::NewFile { .. }) {
-                self.show_banner(format!("Couldn't rename or create '{name}': {}", first.1), cx);
+            if matches!(job.kind, JobKind::Rename { .. } | JobKind::RenameMany { .. } | JobKind::NewFolder { .. } | JobKind::NewFile { .. }) {
+                self.show_banner(trf("Couldn't rename or create '{0}': {1}", &[&name, &first.1]), cx);
                 self.jobs.remove(ix);
                 return;
             }
@@ -1045,14 +1069,14 @@ impl Workspace {
             return;
         }
         let msg = if paths.len() == 1 {
-            format!(
-                "Are you sure you want to permanently delete \"{}\"?",
-                paths[0].file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+            trf(
+                "Are you sure you want to permanently delete \"{0}\"?",
+                &[&paths[0].file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()],
             )
         } else {
-            format!("Are you sure you want to permanently delete these {} items?", paths.len())
+            trf("Are you sure you want to permanently delete these {0} items?", &[&paths.len()])
         };
-        let answer = window.prompt(PromptLevel::Warning, &msg, Some("This can't be undone."), &["Delete", "Cancel"], cx);
+        let answer = window.prompt(PromptLevel::Warning, &msg, Some(tr("This can't be undone.")), &[tr("Delete"), tr("Cancel")], cx);
         cx.spawn(async move |this, cx| {
             if answer.await == Ok(0) {
                 let _ = this.update(cx, |this, cx| this.submit(Job::new(JobKind::DeletePermanently, paths, None), cx));
@@ -1068,14 +1092,14 @@ impl Workspace {
     fn new_folder(&mut self, _: &NewFolder, _: &mut Window, cx: &mut Context<Self>) {
         let dest = self.current_path();
         if !is_this_mac(&dest) {
-            self.submit(Job::new(JobKind::NewFolder { name: "New folder".into() }, vec![], Some(dest)), cx);
+            self.submit(Job::new(JobKind::NewFolder { name: tr("New folder").into() }, vec![], Some(dest)), cx);
         }
     }
 
     fn new_file(&mut self, _: &NewFile, _: &mut Window, cx: &mut Context<Self>) {
         let dest = self.current_path();
         if !is_this_mac(&dest) {
-            self.submit(Job::new(JobKind::NewFile { name: "New Text Document.txt".into() }, vec![], Some(dest)), cx);
+            self.submit(Job::new(JobKind::NewFile { name: tr("New Text Document.txt").into() }, vec![], Some(dest)), cx);
         }
     }
 
@@ -1098,17 +1122,17 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match res {
                 Ok(inv) if is_undo => this.undo.undone(inv),
                 Ok(inv) => this.undo.redone(inv),
-                Err(e) => this.show_banner(format!("Couldn't {}: {e}", if is_undo { "undo" } else { "redo" }), cx),
+                Err(e) => this.show_banner(if is_undo { trf("Couldn't undo: {0}", &[&e]) } else { trf("Couldn't redo: {0}", &[&e]) }, cx),
             });
         })
         .detach();
     }
 
     pub fn undo_label(&self) -> Option<String> {
-        self.undo.peek_undo().map(|u| format!("Undo {}", u.verb()))
+        self.undo.peek_undo().map(|u| trf("Undo {0}", &[&tr(u.verb())]))
     }
     pub fn redo_label(&self) -> Option<String> {
-        self.undo.peek_redo().map(|u| format!("Redo {}", u.verb()))
+        self.undo.peek_redo().map(|u| trf("Redo {0}", &[&tr(u.verb())]))
     }
 
     fn copy_path(&mut self, _: &CopyPath, _: &mut Window, cx: &mut Context<Self>) {
@@ -1145,7 +1169,7 @@ impl Workspace {
     pub fn open_targets(&mut self, targets: Vec<crate::open_request::OpenTarget>, window: &mut Window, cx: &mut Context<Self>) {
         for t in targets {
             if !t.folder.is_dir() {
-                self.show_banner(format!("Zen can't find '{}'", t.folder.display()), cx);
+                self.show_banner(trf("Zen can't find '{0}'", &[&t.folder.display()]), cx);
                 continue;
             }
             match self.tabs.iter().position(|tab| tab.history.current() == t.folder && !tab.view.read(cx).is_searching()) {
@@ -1163,7 +1187,7 @@ impl Workspace {
                     .filter_map(|p| p.file_name().map(|n| CompactString::from(n.to_string_lossy().as_ref())))
                     .collect();
                 if names.len() < t.select.len() {
-                    self.show_banner("Some requested items no longer exist".into(), cx);
+                    self.show_banner(tr("Some requested items no longer exist").into(), cx);
                 }
                 self.view(cx).update(cx, |v, cx| v.expect_items(names, None, window, cx));
             }
@@ -1229,7 +1253,7 @@ impl Workspace {
                 this.view(cx).update(cx, |v, cx| v.invalidate_tags(cx));
                 if let Some((p, e)) = errors.first() {
                     let n = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                    this.show_banner(format!("Couldn't tag \"{n}\": {e}"), cx);
+                    this.show_banner(trf("Couldn't tag \"{0}\": {1}", &[&n, &e]), cx);
                 }
             });
         })
@@ -1261,7 +1285,7 @@ impl Workspace {
             return;
         }
         if cfg!(test) {
-            self.show_banner(format!("{} item(s) have no known original location", unknown.len()), cx);
+            self.show_banner(trf("{0} item(s) have no known original location", &[&unknown.len()]), cx);
             return;
         }
         // Ask where items with an unknown origin should go.
@@ -1269,7 +1293,7 @@ impl Workspace {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Restore Here".into()),
+            prompt: Some(tr("Restore Here").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(dirs))) = answer.await else { return };
@@ -1306,8 +1330,8 @@ impl Workspace {
             return;
         }
         let bytes: u64 = items.iter().map(|i| i.size).sum();
-        let msg = format!("Permanently erase {} item(s) in the Trash ({})?", items.len(), zen_core::format::size_human(bytes));
-        let answer = window.prompt(PromptLevel::Warning, &msg, Some("You can't undo this action."), &["Empty Trash", "Cancel"], cx);
+        let msg = trf("Permanently erase {0} item(s) in the Trash ({1})?", &[&items.len(), &zen_core::format::size_human(bytes)]);
+        let answer = window.prompt(PromptLevel::Warning, &msg, Some(tr("You can't undo this action.")), &[tr("Empty Trash"), tr("Cancel")], cx);
         let paths: Vec<PathBuf> = items.into_iter().map(|i| i.path).collect();
         cx.spawn(async move |this, cx| {
             if answer.await == Ok(0) {
@@ -1368,21 +1392,21 @@ impl Workspace {
     fn trash_menu(&self, cx: &App) -> Vec<MenuItem> {
         let n = self.view(cx).read(cx).selection.len();
         vec![
-            MenuItem::new(if n > 1 { format!("Restore {n} items") } else { "Restore".into() }, |ws, w, cx| ws.restore_from_trash(false, w, cx)),
-            MenuItem::new("Quick Look", |ws, w, cx| ws.dispatch(Box::new(QuickLook), w, cx)).key("Space"),
+            MenuItem::new(if n > 1 { trf("Restore {0} items", &[&n]) } else { tr("Restore").into() }, |ws, w, cx| ws.restore_from_trash(false, w, cx)),
+            MenuItem::new(tr("Quick Look"), |ws, w, cx| ws.dispatch(Box::new(QuickLook), w, cx)).key("Space"),
             MenuItem::separator(),
-            MenuItem::new("Delete permanently", |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).key("⇧Del"),
+            MenuItem::new(tr("Delete permanently"), |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).key("⇧Del"),
             MenuItem::separator(),
-            MenuItem::new("Properties", |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
+            MenuItem::new(tr("Properties"), |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
         ]
     }
 
     /// "Compress to ZIP file" / "Extract all" / "Extract here" entries for the selection.
     fn archive_items(&self, paths: &[PathBuf]) -> Vec<MenuItem> {
-        let mut items = vec![MenuItem::separator(), MenuItem::new("Compress to ZIP file", |ws, _, cx| ws.compress_selection(cx))];
+        let mut items = vec![MenuItem::separator(), MenuItem::new(tr("Compress to ZIP file"), |ws, _, cx| ws.compress_selection(cx))];
         if !paths.is_empty() && paths.iter().all(|p| zen_archive::is_archive_name(p)) {
-            items.push(MenuItem::new("Extract all", |ws, _, cx| ws.extract_selection(false, cx)));
-            items.push(MenuItem::new("Extract here", |ws, _, cx| ws.extract_selection(true, cx)));
+            items.push(MenuItem::new(tr("Extract all"), |ws, _, cx| ws.extract_selection(false, cx)));
+            items.push(MenuItem::new(tr("Extract here"), |ws, _, cx| ws.extract_selection(true, cx)));
         }
         items
     }
@@ -1415,7 +1439,7 @@ impl Workspace {
                 }
             }
         }
-        let mut items = vec![MenuItem::separator(), MenuItem::new("Tags", |_, _, _| {}).enabled(false)];
+        let mut items = vec![MenuItem::separator(), MenuItem::new(tr("Tags"), |_, _, _| {}).enabled(false)];
         for (name, dot) in names {
             let on = all_have(&name);
             let n2 = name.clone();
@@ -1432,13 +1456,16 @@ impl Workspace {
         let sel = v.selected_entries();
         let single = sel.len() == 1;
         let first_path = sel.first().map(|e| v.item_path(&e.name));
-        let mut items = vec![MenuItem::new("Open", |ws, w, cx| ws.dispatch(Box::new(Open), w, cx)).key("↩")];
+        let mut items = vec![MenuItem::new(tr("Open"), |ws, w, cx| ws.dispatch(Box::new(Open), w, cx)).key("↩")];
+        if let (true, Some(p)) = (single && sel[0].is_navigable(), first_path.clone()) {
+            items.push(MenuItem::new(tr("Open in new tab"), move |ws, w, cx| ws.open_in_new_tab(p.clone(), w, cx)));
+        }
         if let (true, Some(p)) = (single, first_path.clone()) {
             if !sel[0].is_navigable() {
                 let apps = zen_mac::apps_for(&p);
                 for app in apps.into_iter().take(6) {
                     let p = p.clone();
-                    let label = format!("Open with {}", app.name);
+                    let label = trf("Open with {0}", &[&app.name]);
                     items.push(MenuItem::new(label, move |_, _, _| {
                         let _ = zen_mac::open_with(&p, &app.path);
                     }));
@@ -1447,24 +1474,24 @@ impl Workspace {
         }
         items.extend([
             MenuItem::separator(),
-            MenuItem::new("Cut", |ws, w, cx| ws.cut(&Cut, w, cx)).key("⌘X"),
-            MenuItem::new("Copy", |ws, w, cx| ws.copy(&Copy, w, cx)).key("⌘C"),
-            MenuItem::new("Paste", |ws, w, cx| ws.paste(&Paste, w, cx)).key("⌘V").enabled(self.can_paste()),
+            MenuItem::new(tr("Cut"), |ws, w, cx| ws.cut(&Cut, w, cx)).key("⌘X"),
+            MenuItem::new(tr("Copy"), |ws, w, cx| ws.copy(&Copy, w, cx)).key("⌘C"),
+            MenuItem::new(tr("Paste"), |ws, w, cx| ws.paste(&Paste, w, cx)).key("⌘V").enabled(self.can_paste()),
             MenuItem::separator(),
-            MenuItem::new("Rename", |ws, w, cx| ws.rename(&Rename, w, cx)).key("F2").enabled(single),
-            MenuItem::new("Delete", |ws, w, cx| ws.trash(&Trash, w, cx)).key("Del"),
-            MenuItem::new("Delete permanently", |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).key("⇧Del"),
+            MenuItem::new(tr("Rename"), |ws, w, cx| ws.rename(&Rename, w, cx)).key("F2").enabled(!sel.is_empty()),
+            MenuItem::new(tr("Delete"), |ws, w, cx| ws.trash(&Trash, w, cx)).key("Del"),
+            MenuItem::new(tr("Delete permanently"), |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).key("⇧Del"),
             MenuItem::separator(),
-            MenuItem::new("Copy path", |ws, w, cx| ws.copy_path(&CopyPath, w, cx)).key("⌥⌘C"),
+            MenuItem::new(tr("Copy path"), |ws, w, cx| ws.copy_path(&CopyPath, w, cx)).key("⌥⌘C"),
         ]);
         let sel_paths = v.selected_paths();
         if self.split().is_some() {
             let can = self.other_pane_path().is_some();
             items.push(MenuItem::separator());
-            items.push(MenuItem::new("Copy to other pane", |ws, _, cx| ws.transfer_to_other_pane(false, cx)).key("F5").enabled(can));
-            items.push(MenuItem::new("Move to other pane", |ws, _, cx| ws.transfer_to_other_pane(true, cx)).key("F6").enabled(can));
+            items.push(MenuItem::new(tr("Copy to other pane"), |ws, _, cx| ws.transfer_to_other_pane(false, cx)).key("F5").enabled(can));
+            items.push(MenuItem::new(tr("Move to other pane"), |ws, _, cx| ws.transfer_to_other_pane(true, cx)).key("F6").enabled(can));
         }
-        items.push(MenuItem::new("Share…", |ws, _, cx| {
+        items.push(MenuItem::new(tr("Share…"), |ws, _, cx| {
             let pos = ws.last_menu_pos;
             ws.share_at(pos, cx);
         }).enabled(self.can_share(cx)));
@@ -1474,15 +1501,15 @@ impl Workspace {
         if let (true, Some(p)) = (single && sel[0].is_navigable(), first_path) {
             let pinned = self.state.pins.contains(&p);
             items.push(MenuItem::new(
-                if pinned { "Unpin from Quick access" } else { "Pin to Quick access" },
+                if pinned { tr("Unpin from Quick access") } else { tr("Pin to Quick access") },
                 move |ws, _, cx| ws.toggle_pin(p.clone(), cx),
             ));
         }
         items.extend([
-            MenuItem::new("Open in Terminal", |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)),
-            MenuItem::new("Reveal in Finder", |ws, w, cx| ws.reveal_in_finder(&RevealInFinder, w, cx)),
+            MenuItem::new(tr("Open in Terminal"), |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)),
+            MenuItem::new(tr("Reveal in Finder"), |ws, w, cx| ws.reveal_in_finder(&RevealInFinder, w, cx)),
             MenuItem::separator(),
-            MenuItem::new("Properties", |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
+            MenuItem::new(tr("Properties"), |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
         ]);
         items
     }
@@ -1492,23 +1519,23 @@ impl Workspace {
         let mode = v.prefs.mode;
         let can = self.can_paste();
         vec![
-            MenuItem::new("Details", |ws, _, cx| ws.set_mode(ViewMode::Details, cx)).checked(mode == ViewMode::Details),
-            MenuItem::new("List", |ws, _, cx| ws.set_mode(ViewMode::List, cx)).checked(mode == ViewMode::List),
-            MenuItem::new("Large icons", |ws, _, cx| ws.set_mode(ViewMode::IconsLarge, cx)).checked(mode == ViewMode::IconsLarge),
-            MenuItem::new("Medium icons", |ws, _, cx| ws.set_mode(ViewMode::IconsMedium, cx)).checked(mode == ViewMode::IconsMedium),
-            MenuItem::new("Small icons", |ws, _, cx| ws.set_mode(ViewMode::IconsSmall, cx)).checked(mode == ViewMode::IconsSmall),
+            MenuItem::new(tr("Details"), |ws, _, cx| ws.set_mode(ViewMode::Details, cx)).checked(mode == ViewMode::Details),
+            MenuItem::new(tr("List"), |ws, _, cx| ws.set_mode(ViewMode::List, cx)).checked(mode == ViewMode::List),
+            MenuItem::new(tr("Large icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsLarge, cx)).checked(mode == ViewMode::IconsLarge),
+            MenuItem::new(tr("Medium icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsMedium, cx)).checked(mode == ViewMode::IconsMedium),
+            MenuItem::new(tr("Small icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsSmall, cx)).checked(mode == ViewMode::IconsSmall),
             MenuItem::separator(),
-            MenuItem::new("Refresh", |ws, w, cx| ws.refresh(&Refresh, w, cx)).key("F5"),
-            MenuItem::new("Paste", |ws, w, cx| ws.paste(&Paste, w, cx)).key("⌘V").enabled(can),
-            MenuItem::new(self.undo_label().unwrap_or_else(|| "Undo".into()), |ws, w, cx| ws.undo(&Undo, w, cx))
+            MenuItem::new(tr("Refresh"), |ws, w, cx| ws.refresh(&Refresh, w, cx)).key("F5"),
+            MenuItem::new(tr("Paste"), |ws, w, cx| ws.paste(&Paste, w, cx)).key("⌘V").enabled(can),
+            MenuItem::new(self.undo_label().unwrap_or_else(|| tr("Undo").into()), |ws, w, cx| ws.undo(&Undo, w, cx))
                 .key("⌘Z")
                 .enabled(self.undo.peek_undo().is_some()),
             MenuItem::separator(),
-            MenuItem::new("New folder", |ws, w, cx| ws.new_folder(&NewFolder, w, cx)).key("⇧⌘N").enabled(can),
-            MenuItem::new("New text document", |ws, w, cx| ws.new_file(&NewFile, w, cx)).enabled(can),
+            MenuItem::new(tr("New folder"), |ws, w, cx| ws.new_folder(&NewFolder, w, cx)).key("⇧⌘N").enabled(can),
+            MenuItem::new(tr("New text document"), |ws, w, cx| ws.new_file(&NewFile, w, cx)).enabled(can),
             MenuItem::separator(),
-            MenuItem::new("Open in Terminal", |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)).enabled(can),
-            MenuItem::new("Properties", |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I").enabled(can),
+            MenuItem::new(tr("Open in Terminal"), |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)).enabled(can),
+            MenuItem::new(tr("Properties"), |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I").enabled(can),
         ]
     }
 
@@ -1534,43 +1561,43 @@ impl Workspace {
             MenuItem::new(label, move |ws, _, cx| ws.view(cx).update(cx, |v, cx| v.set_group(g, cx))).checked(p.group == g)
         };
         vec![
-            col(SortColumn::Name, "Name"),
-            col(SortColumn::Modified, "Date modified"),
-            col(SortColumn::Type, "Type"),
-            col(SortColumn::Size, "Size"),
+            col(SortColumn::Name, tr("Name")),
+            col(SortColumn::Modified, tr("Date modified")),
+            col(SortColumn::Type, tr("Type")),
+            col(SortColumn::Size, tr("Size")),
             MenuItem::separator(),
-            dir(true, "Ascending"),
-            dir(false, "Descending"),
+            dir(true, tr("Ascending")),
+            dir(false, tr("Descending")),
             MenuItem::separator(),
-            grp(zen_core::GroupBy::None, "Group by: (None)"),
-            grp(zen_core::GroupBy::Type, "Group by: Type"),
-            grp(zen_core::GroupBy::DateModified, "Group by: Date modified"),
-            grp(zen_core::GroupBy::Size, "Group by: Size"),
+            grp(zen_core::GroupBy::None, tr("Group by: (None)")),
+            grp(zen_core::GroupBy::Type, tr("Group by: Type")),
+            grp(zen_core::GroupBy::DateModified, tr("Group by: Date modified")),
+            grp(zen_core::GroupBy::Size, tr("Group by: Size")),
         ]
     }
 
     pub fn view_menu(&self, cx: &App) -> Vec<MenuItem> {
         let mode = self.view(cx).read(cx).prefs.mode;
         vec![
-            MenuItem::new("Large icons", |ws, _, cx| ws.set_mode(ViewMode::IconsLarge, cx)).checked(mode == ViewMode::IconsLarge).key("⌘1"),
-            MenuItem::new("Medium icons", |ws, _, cx| ws.set_mode(ViewMode::IconsMedium, cx)).checked(mode == ViewMode::IconsMedium),
-            MenuItem::new("Small icons", |ws, _, cx| ws.set_mode(ViewMode::IconsSmall, cx)).checked(mode == ViewMode::IconsSmall),
-            MenuItem::new("List", |ws, _, cx| ws.set_mode(ViewMode::List, cx)).checked(mode == ViewMode::List).key("⌘2"),
-            MenuItem::new("Details", |ws, _, cx| ws.set_mode(ViewMode::Details, cx)).checked(mode == ViewMode::Details).key("⌘3"),
+            MenuItem::new(tr("Large icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsLarge, cx)).checked(mode == ViewMode::IconsLarge).key("⌘1"),
+            MenuItem::new(tr("Medium icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsMedium, cx)).checked(mode == ViewMode::IconsMedium),
+            MenuItem::new(tr("Small icons"), |ws, _, cx| ws.set_mode(ViewMode::IconsSmall, cx)).checked(mode == ViewMode::IconsSmall),
+            MenuItem::new(tr("List"), |ws, _, cx| ws.set_mode(ViewMode::List, cx)).checked(mode == ViewMode::List).key("⌘2"),
+            MenuItem::new(tr("Details"), |ws, _, cx| ws.set_mode(ViewMode::Details, cx)).checked(mode == ViewMode::Details).key("⌘3"),
             MenuItem::separator(),
-            MenuItem::new("Preview pane", |ws, _, cx| ws.set_right_pane(RightPane::Preview, cx)).checked(self.state.right_pane == RightPane::Preview).key("⇧⌘P"),
-            MenuItem::new("Details pane", |ws, _, cx| ws.set_right_pane(RightPane::Details, cx)).checked(self.state.right_pane == RightPane::Details).key("⌥⇧⌘P"),
+            MenuItem::new(tr("Preview pane"), |ws, _, cx| ws.set_right_pane(RightPane::Preview, cx)).checked(self.state.right_pane == RightPane::Preview).key("⇧⌘P"),
+            MenuItem::new(tr("Details pane"), |ws, _, cx| ws.set_right_pane(RightPane::Details, cx)).checked(self.state.right_pane == RightPane::Details).key("⌥⇧⌘P"),
             MenuItem::separator(),
-            MenuItem::new("Hidden items", |ws, _, cx| ws.toggle_hidden_files(cx)).checked(self.state.show_hidden).key("⇧⌘."),
-            MenuItem::new("File name extensions", |ws, _, cx| ws.toggle_extensions(cx)).checked(self.state.show_extensions),
+            MenuItem::new(tr("Hidden items"), |ws, _, cx| ws.toggle_hidden_files(cx)).checked(self.state.show_hidden).key("⇧⌘."),
+            MenuItem::new(tr("File name extensions"), |ws, _, cx| ws.toggle_extensions(cx)).checked(self.state.show_extensions),
         ]
     }
 
     pub fn new_menu(&self) -> Vec<MenuItem> {
         let can = self.can_paste();
         vec![
-            MenuItem::new("Folder", |ws, w, cx| ws.new_folder(&NewFolder, w, cx)).key("⇧⌘N").enabled(can),
-            MenuItem::new("Text document", |ws, w, cx| ws.new_file(&NewFile, w, cx)).enabled(can),
+            MenuItem::new(tr("Folder"), |ws, w, cx| ws.new_folder(&NewFolder, w, cx)).key("⇧⌘N").enabled(can),
+            MenuItem::new(tr("Text document"), |ws, w, cx| ws.new_file(&NewFile, w, cx)).enabled(can),
         ]
     }
 
@@ -1578,23 +1605,25 @@ impl Workspace {
         let has_sel = !self.view(cx).read(cx).selection.is_empty();
         let can_other = self.other_pane_path().is_some() && has_sel;
         vec![
-            MenuItem::new(if self.split().is_some() { "Separate views" } else { "Split view" }, |ws, w, cx| ws.toggle_split(&ToggleSplit, w, cx)).key("⌘\\"),
-            MenuItem::new("Copy to other pane", |ws, _, cx| ws.transfer_to_other_pane(false, cx)).key("F5").enabled(can_other),
-            MenuItem::new("Move to other pane", |ws, _, cx| ws.transfer_to_other_pane(true, cx)).key("F6").enabled(can_other),
+            MenuItem::new(if self.split().is_some() { tr("Separate views") } else { tr("Split view") }, |ws, w, cx| ws.toggle_split(&ToggleSplit, w, cx)).key("⌘\\"),
+            MenuItem::new(tr("Copy to other pane"), |ws, _, cx| ws.transfer_to_other_pane(false, cx)).key("F5").enabled(can_other),
+            MenuItem::new(tr("Move to other pane"), |ws, _, cx| ws.transfer_to_other_pane(true, cx)).key("F6").enabled(can_other),
             MenuItem::separator(),
-            MenuItem::new(self.undo_label().unwrap_or_else(|| "Undo".into()), |ws, w, cx| ws.undo(&Undo, w, cx))
+            MenuItem::new(self.undo_label().unwrap_or_else(|| tr("Undo").into()), |ws, w, cx| ws.undo(&Undo, w, cx))
                 .key("⌘Z")
                 .enabled(self.undo.peek_undo().is_some()),
-            MenuItem::new(self.redo_label().unwrap_or_else(|| "Redo".into()), |ws, w, cx| ws.redo(&Redo, w, cx))
+            MenuItem::new(self.redo_label().unwrap_or_else(|| tr("Redo").into()), |ws, w, cx| ws.redo(&Redo, w, cx))
                 .key("⇧⌘Z")
                 .enabled(self.undo.peek_redo().is_some()),
             MenuItem::separator(),
-            MenuItem::new("Select all", |ws, w, cx| ws.dispatch(Box::new(SelectAll), w, cx)).key("⌘A"),
-            MenuItem::new("Copy path", |ws, w, cx| ws.copy_path(&CopyPath, w, cx)).key("⌥⌘C"),
-            MenuItem::new("Open in Terminal", |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)),
-            MenuItem::new("Delete permanently", |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).enabled(has_sel),
+            MenuItem::new(tr("Select all"), |ws, w, cx| ws.dispatch(Box::new(SelectAll), w, cx)).key("⌘A"),
+            MenuItem::new(tr("Copy path"), |ws, w, cx| ws.copy_path(&CopyPath, w, cx)).key("⌥⌘C"),
+            MenuItem::new(tr("Open in Terminal"), |ws, w, cx| ws.open_in_terminal(&OpenInTerminal, w, cx)),
+            MenuItem::new(tr("Delete permanently"), |ws, w, cx| ws.delete_permanently(&DeletePermanently, w, cx)).enabled(has_sel),
             MenuItem::separator(),
-            MenuItem::new("Properties", |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
+            MenuItem::new(tr("Properties"), |ws, w, cx| ws.properties(&Properties, w, cx)).key("⌘I"),
+            MenuItem::separator(),
+            MenuItem::new(tr("Appearance…"), |ws, w, cx| ws.open_appearance(w, cx)).key("⌘,"),
         ]
     }
 
@@ -1697,10 +1726,10 @@ impl Workspace {
             let entry = first.parent().and_then(|d| zen_core::Entry::read(d, &first.file_name()?.to_string_lossy()).ok());
             (
                 self.path_label(&first),
-                entry.map(|e| e.type_label()).unwrap_or_else(|| "File folder".into()),
+                entry.map(|e| e.type_label()).unwrap_or_else(|| tr("File folder").into()),
             )
         } else {
-            (format!("{} items", paths.len()), "Multiple types".into())
+            (trn(paths.len() as u64, "{0} item", "{0} items"), tr("Multiple types").into())
         };
         let cancel = Arc::new(AtomicBool::new(false));
         let c2 = cancel.clone();
@@ -1771,7 +1800,7 @@ impl Workspace {
 
     pub fn eject(&mut self, mount: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.path_label(&mount);
-        self.show_banner(format!("Ejecting {name}…"), cx);
+        self.show_banner(trf("Ejecting {0}…", &[&name]), cx);
         let task = cx.background_executor().spawn({
             let mount = mount.clone();
             async move { zen_devices::eject(&mount) }
@@ -1779,11 +1808,11 @@ impl Workspace {
         cx.spawn_in(window, async move |this, cx| {
             let res = task.await;
             let _ = this.update_in(cx, |this, window, cx| match res {
-                Ok(()) => this.show_banner(format!("{name} can now be safely removed."), cx),
+                Ok(()) => this.show_banner(trf("{0} can now be safely removed.", &[&name]), cx),
                 Err(e) => {
                     this.banner = None;
                     // Fire-and-forget alert; the answer isn't needed.
-                    drop(window.prompt(PromptLevel::Warning, &format!("Problem ejecting \"{name}\""), Some(&e.to_string()), &["OK"], cx));
+                    drop(window.prompt(PromptLevel::Warning, &trf("Problem ejecting \"{0}\"", &[&name]), Some(&e.to_string()), &[tr("OK")], cx));
                 }
             });
         })
@@ -2012,6 +2041,7 @@ impl Workspace {
             .on_action(cx.listener(Self::new_folder))
             .on_action(cx.listener(Self::new_file))
             .on_action(cx.listener(Self::properties))
+            .on_action(cx.listener(|this, _: &ShowAppearance, window, cx| this.open_appearance(window, cx)))
             .on_action(cx.listener(Self::copy_path))
             .on_action(cx.listener(Self::open_in_terminal))
             .on_action(cx.listener(Self::reveal_in_finder))
@@ -2082,21 +2112,22 @@ fn walk_size(p: &Path, cancel: &AtomicBool, acc: &mut (u64, u64, u64)) {
 fn job_title(job: &Job, ws: &Workspace) -> String {
     let n = job.sources.len();
     let items = if n == 1 {
-        format!("\"{}\"", job.sources[0].file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default())
+        trf("\"{0}\"", &[&job.sources[0].file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()])
     } else {
-        format!("{n} items")
+        trn(n as u64, "{0} item", "{0} items")
     };
     let to = job.dest.as_deref().map(|d| ws.path_label(d)).unwrap_or_default();
     match &job.kind {
-        JobKind::Copy => format!("Copying {items} to {to}"),
-        JobKind::Move => format!("Moving {items} to {to}"),
-        JobKind::Trash => format!("Deleting {items}"),
-        JobKind::DeletePermanently => format!("Permanently deleting {items}"),
-        JobKind::Rename { new_name } => format!("Renaming to \"{new_name}\""),
-        JobKind::NewFolder { .. } => "Creating folder".into(),
-        JobKind::NewFile { .. } => "Creating file".into(),
-        JobKind::Compress { name } => format!("Compressing {items} to \"{name}\""),
-        JobKind::Extract { .. } => format!("Extracting {items}"),
-        JobKind::RestoreFromTrash { .. } => format!("Restoring {items}"),
+        JobKind::Copy => trf("Copying {0} to {1}", &[&items, &to]),
+        JobKind::Move => trf("Moving {0} to {1}", &[&items, &to]),
+        JobKind::Trash => trf("Deleting {0}", &[&items]),
+        JobKind::DeletePermanently => trf("Permanently deleting {0}", &[&items]),
+        JobKind::Rename { new_name } => trf("Renaming to \"{0}\"", &[new_name]),
+        JobKind::RenameMany { .. } => trf("Renaming {0}", &[&items]),
+        JobKind::NewFolder { .. } => tr("Creating folder").into(),
+        JobKind::NewFile { .. } => tr("Creating file").into(),
+        JobKind::Compress { name } => trf("Compressing {0} to \"{1}\"", &[&items, name]),
+        JobKind::Extract { .. } => trf("Extracting {0}", &[&items]),
+        JobKind::RestoreFromTrash { .. } => trf("Restoring {0}", &[&items]),
     }
 }

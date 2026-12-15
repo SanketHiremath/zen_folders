@@ -53,6 +53,7 @@ actions!(
         ToggleDetailsPane,
         QuickLook,
         About,
+        ShowAppearance,
         Share,
         ToggleSplit,
         FocusOtherPane,
@@ -124,6 +125,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", FocusOtherPane, fv),
         KeyBinding::new("f5", CopyToOtherPane, fv),
         KeyBinding::new("f6", MoveToOtherPane, fv),
+        KeyBinding::new("cmd-,", ShowAppearance, ws),
         KeyBinding::new("cmd-q", Quit, None),
     ]);
 }

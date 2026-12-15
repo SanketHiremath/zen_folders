@@ -17,21 +17,21 @@ use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
-    #[error("Updates aren't configured for this build")]
+    #[error("{}", zen_core::i18n::tr("Updates aren't configured for this build"))]
     NotConfigured,
-    #[error("Couldn't reach the update server: {0}")]
+    #[error("{}", zen_core::i18n::trf("Couldn't reach the update server: {0}", &[&.0]))]
     Network(String),
-    #[error("GitHub's rate limit was reached; try again later")]
+    #[error("{}", zen_core::i18n::tr("GitHub's rate limit was reached; try again later"))]
     RateLimited,
-    #[error("The latest release is missing its installer files")]
+    #[error("{}", zen_core::i18n::tr("The latest release is missing its installer files"))]
     NoAsset,
-    #[error("This update couldn't be verified and was not installed")]
+    #[error("{}", zen_core::i18n::tr("This update couldn't be verified and was not installed"))]
     Verification,
-    #[error("The update couldn't be prepared: {0}")]
+    #[error("{}", zen_core::i18n::trf("The update couldn't be prepared: {0}", &[&.0]))]
     Stage(String),
-    #[error("Zen can't replace itself here (no write permission). Download the update manually.")]
+    #[error("{}", zen_core::i18n::tr("Zen can't replace itself here (no write permission). Download the update manually."))]
     Permission,
-    #[error("cancelled")]
+    #[error("{}", zen_core::i18n::tr("cancelled"))]
     Cancelled,
     #[error("{0}")]
     Io(#[from] std::io::Error),

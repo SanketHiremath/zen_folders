@@ -74,6 +74,16 @@ impl TextInput {
         }
     }
 
+    pub fn set_placeholder(&mut self, text: &'static str, cx: &mut Context<Self>) {
+        self.placeholder = text.into();
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub fn placeholder(&self) -> &str {
+        &self.placeholder
+    }
+
     pub fn text(&self) -> &str {
         &self.content
     }
@@ -87,6 +97,14 @@ impl TextInput {
         self.selection_reversed = false;
         self.marked_range = None;
         cx.notify();
+    }
+
+    /// The selected part, or everything when nothing is selected.
+    pub fn selection_or_all(&self) -> String {
+        match self.content.get(self.selected_range.clone()) {
+            Some(s) if !s.is_empty() => s.to_string(),
+            _ => self.content.to_string(),
+        }
     }
 
     pub fn select_all_text(&mut self, cx: &mut Context<Self>) {

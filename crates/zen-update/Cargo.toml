@@ -9,6 +9,7 @@ path = "src/bin/zen-sign.rs"
 
 [dependencies]
 thiserror.workspace = true
+zen-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 dirs.workspace = true

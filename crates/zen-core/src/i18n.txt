@@ -1,0 +1,347 @@
+OK|好|OK|OK
+Cancel|取消|キャンセル|Abbrechen
+Done|完成|完了|Fertig
+Open|打开|開く|Öffnen
+Open in new tab|在新标签页中打开|新しいタブで開く|In neuem Tab öffnen
+Open with {0}|用 {0} 打开|{0}で開く|Öffnen mit {0}
+Open in split view|在分屏中打开|分割表示で開く|In geteilter Ansicht öffnen
+Separate views|取消分屏|分割を解除|Ansichten trennen
+Split view|分屏视图|分割表示|Geteilte Ansicht
+Close tab|关闭标签页|タブを閉じる|Tab schließen
+Cut|剪切|切り取り|Ausschneiden
+Copy|复制|コピー|Kopieren
+Paste|粘贴|貼り付け|Einfügen
+Rename|重命名|名前を変更|Umbenennen
+Delete|删除|削除|Löschen
+Move|移动|移動|Verschieben
+Restore|还原|復元|Zurücklegen
+New|新建|新規|Neu
+Delete permanently|永久删除|完全に削除|Endgültig löschen
+Copy path|复制路径|パスをコピー|Pfad kopieren
+Copy address|复制地址|アドレスをコピー|Adresse kopieren
+Edit address|编辑地址|アドレスを編集|Adresse bearbeiten
+Copy to other pane|复制到另一窗格|反対側にコピー|In andere Hälfte kopieren
+Move to other pane|移动到另一窗格|反対側に移動|In andere Hälfte bewegen
+Share…|共享…|共有…|Teilen …
+Compress to ZIP file|压缩为 ZIP 文件|ZIPファイルに圧縮|Als ZIP komprimieren
+Extract all|全部解压|すべて展開|Alle entpacken
+Extract here|解压到此处|ここに展開|Hier entpacken
+Tags|标签|タグ|Tags
+Pin to Quick access|固定到快速访问|クイックアクセスにピン留め|An Schnellzugriff anheften
+Unpin from Quick access|从快速访问取消固定|クイックアクセスから外す|Vom Schnellzugriff lösen
+Open in Terminal|在终端中打开|ターミナルで開く|Im Terminal öffnen
+Reveal in Finder|在访达中显示|Finderに表示|Im Finder zeigen
+Properties|属性|プロパティ|Eigenschaften
+Details|详细信息|詳細|Details
+List|列表|リスト|Liste
+Large icons|大图标|大アイコン|Große Symbole
+Medium icons|中图标|中アイコン|Mittlere Symbole
+Small icons|小图标|小アイコン|Kleine Symbole
+Refresh|刷新|更新|Aktualisieren
+New folder|新建文件夹|新しいフォルダ|Neuer Ordner
+New text document|新建文本文档|新しいテキスト文書|Neues Textdokument
+New Text Document.txt|新建文本文档.txt|新しいテキスト文書.txt|Neues Textdokument.txt
+Folder|文件夹|フォルダ|Ordner
+Text document|文本文档|テキスト文書|Textdokument
+Name|名称|名前|Name
+Date modified|修改日期|更新日時|Änderungsdatum
+Date deleted|删除日期|削除日時|Löschdatum
+Type|类型|種類|Typ
+Size|大小|サイズ|Größe
+Ascending|升序|昇順|Aufsteigend
+Descending|降序|降順|Absteigend
+Group by: (None)|分组依据：（无）|グループ分け：なし|Gruppieren: (keine)
+Group by: Type|分组依据：类型|グループ分け：種類|Gruppieren nach Typ
+Group by: Date modified|分组依据：修改日期|グループ分け：更新日時|Gruppieren nach Datum
+Group by: Size|分组依据：大小|グループ分け：サイズ|Gruppieren nach Größe
+Preview pane|预览窗格|プレビューウィンドウ|Vorschaubereich
+Details pane|详细信息窗格|詳細ウィンドウ|Detailbereich
+Hidden items|隐藏的项目|隠しファイル|Ausgeblendete Elemente
+File name extensions|文件扩展名|ファイル拡張子|Dateinamenerweiterungen
+Select all|全选|すべて選択|Alles auswählen
+Undo|撤销|元に戻す|Rückgängig
+Redo|重做|やり直す|Wiederholen
+Undo {0}|撤销{0}|{0}を元に戻す|{0} rückgängig
+Redo {0}|重做{0}|{0}をやり直す|{0} wiederholen
+Appearance…|外观…|外観…|Darstellung …
+Quick Look|快速查看|クイックルック|Übersicht
+Restore {0} items|还原 {0} 个项目|{0}項目を復元|{0} Objekte zurücklegen
+Restore all|全部还原|すべて復元|Alle zurücklegen
+Empty Trash|清空废纸篓|ゴミ箱を空にする|Papierkorb leeren
+View|查看|表示|Ansicht
+Sort|排序|並べ替え|Sortieren
+This Mac|此电脑|このMac|Dieser Mac
+Trash|废纸篓|ゴミ箱|Papierkorb
+Trash (empty)|废纸篓（空）|ゴミ箱（空）|Papierkorb (leer)
+Trash ({0})|废纸篓（{0}）|ゴミ箱（{0}）|Papierkorb ({0})
+Quick access|快速访问|クイックアクセス|Schnellzugriff
+Cloud|云盘|クラウド|Cloud
+Devices and drives|设备和驱动器|デバイスとドライブ|Geräte und Laufwerke
+{0} (read-only)|{0}（只读）|{0}（読み取り専用）|{0} (schreibgeschützt)
+{0} free of {1}|共 {1}，可用 {0}|空き {0} / {1}|{0} von {1} frei
+{0} free|可用 {0}|空き {0}|{0} frei
+{0} item|{0} 个项目|{0}項目|{0} Objekt
+{0} items|{0} 个项目|{0}項目|{0} Objekte
+{0} item selected|已选择 {0} 个项目|{0}項目を選択中|{0} Objekt ausgewählt
+{0} items selected|已选择 {0} 个项目|{0}項目を選択中|{0} Objekte ausgewählt
+Type a path|输入路径|パスを入力|Pfad eingeben
+Search|搜索|検索|Suchen
+{0} — Search results|{0} — 搜索结果|{0} — 検索結果|{0} — Suchergebnisse
+Search results in {0}|{0}中的搜索结果|{0}の検索結果|Suchergebnisse in {0}
+Searching…|正在搜索…|検索中…|Suche läuft …
+Searching… {0} results|正在搜索…已找到 {0} 个结果|検索中… {0}件|Suche … {0} Treffer
+{0} results in {1} s|{0} 个结果，用时 {1} 秒|{0}件（{1}秒）|{0} Treffer in {1} s
+Showing first {0} results — refine your search|仅显示前 {0} 个结果，请缩小搜索范围|最初の{0}件を表示中。条件を絞ってください|Erste {0} Treffer – Suche verfeinern
+{0} folders couldn't be searched|{0} 个文件夹无法搜索|{0}個のフォルダは検索できませんでした|{0} Ordner nicht durchsuchbar
+{0} results|{0} 个结果|{0}件|{0} Treffer
+Folder path|所在文件夹|フォルダの場所|Ordnerpfad
+Original location|原始位置|元の場所|Ursprünglicher Ort
+Unknown|未知|不明|Unbekannt
+Open Privacy & Security settings|打开“隐私与安全性”设置|「プライバシーとセキュリティ」を開く|Datenschutz & Sicherheit öffnen
+Zen doesn't have permission to open this folder.|Zen 没有权限打开此文件夹。|このフォルダを開く権限がありません。|Zen hat keine Berechtigung für diesen Ordner.
+This folder no longer exists.|此文件夹已不存在。|このフォルダは存在しません。|Dieser Ordner existiert nicht mehr.
+No items match your search.|没有匹配的项目。|一致する項目はありません。|Keine passenden Objekte.
+This folder is empty.|此文件夹为空。|このフォルダは空です。|Dieser Ordner ist leer.
+Loading…|正在加载…|読み込み中…|Wird geladen …
+Kind|种类|種類|Art
+Tag|标签|タグ|Tag
+Today|今天|今日|Heute
+This week|本周|今週|Diese Woche
+This month|本月|今月|Dieser Monat
+This year|今年|今年|Dieses Jahr
+Empty (0 KB)|空（0 KB）|空（0 KB）|Leer (0 KB)
+Small (< 1 MB)|小（< 1 MB）|小（1 MB未満）|Klein (< 1 MB)
+Large (128 MB – 1 GB)|大（128 MB – 1 GB）|大（128 MB～1 GB）|Groß (128 MB – 1 GB)
+Huge (> 1 GB)|巨大（> 1 GB）|特大（1 GB超）|Riesig (> 1 GB)
+Search file contents|搜索文件内容|ファイルの内容も検索|Dateiinhalte durchsuchen
+Include ignored and hidden files|包含忽略和隐藏的文件|無視・非表示ファイルも含む|Ignorierte und versteckte einbeziehen
+Picture|图片|画像|Bild
+Video|视频|ビデオ|Video
+Music|音乐|ミュージック|Musik
+Document|文档|書類|Dokument
+Code|代码|コード|Code
+Archive|压缩包|アーカイブ|Archiv
+Version {0}\nA Windows-style file explorer for macOS, built in Rust.|版本 {0}\n适用于 macOS 的 Windows 风格文件管理器，使用 Rust 构建。|バージョン {0}\nRust製の、macOS向けWindows風ファイルエクスプローラー。|Version {0}\nEin Dateimanager im Windows-Stil für macOS, in Rust entwickelt.
+Couldn't rename or create '{0}': {1}|无法重命名或创建“{0}”：{1}|「{0}」の名前変更または作成ができません：{1}|„{0}“ konnte nicht umbenannt oder erstellt werden: {1}
+Are you sure you want to permanently delete "{0}"?|确定要永久删除“{0}”吗？|「{0}」を完全に削除してもよろしいですか？|„{0}“ wirklich endgültig löschen?
+Are you sure you want to permanently delete these {0} items?|确定要永久删除这 {0} 个项目吗？|{0}項目を完全に削除してもよろしいですか？|Diese {0} Objekte wirklich endgültig löschen?
+This can't be undone.|此操作无法撤销。|この操作は取り消せません。|Das kann nicht rückgängig gemacht werden.
+Couldn't undo: {0}|无法撤销：{0}|元に戻せません：{0}|Rückgängig nicht möglich: {0}
+Couldn't redo: {0}|无法重做：{0}|やり直せません：{0}|Wiederholen nicht möglich: {0}
+Zen can't find '{0}'. Check the spelling and try again.|找不到“{0}”。请检查拼写后重试。|「{0}」が見つかりません。入力を確認してください。|„{0}“ wurde nicht gefunden. Bitte Schreibweise prüfen.
+Zen can't find '{0}'|找不到“{0}”|「{0}」が見つかりません|„{0}“ wurde nicht gefunden
+Some requested items no longer exist|部分请求的项目已不存在|一部の項目は存在しません|Einige Objekte existieren nicht mehr
+Couldn't tag "{0}": {1}|无法为“{0}”添加标签：{1}|「{0}」にタグを付けられません：{1}|Tag für „{0}“ fehlgeschlagen: {1}
+{0} item(s) have no known original location|{0} 个项目的原始位置未知|{0}項目の元の場所が不明です|Ursprungsort von {0} Objekt(en) unbekannt
+Restore Here|还原到此处|ここに復元|Hierhin zurücklegen
+Permanently erase {0} item(s) in the Trash ({1})?|永久抹掉废纸篓中的 {0} 个项目（{1}）？|ゴミ箱の{0}項目（{1}）を完全に消去しますか？|{0} Objekt(e) im Papierkorb ({1}) endgültig löschen?
+You can't undo this action.|此操作无法撤销。|この操作は取り消せません。|Diese Aktion kann nicht widerrufen werden.
+File folder|文件夹|ファイルフォルダー|Dateiordner
+Multiple types|多种类型|複数の種類|Mehrere Typen
+Ejecting {0}…|正在推出 {0}…|{0}を取り出し中…|{0} wird ausgeworfen …
+{0} can now be safely removed.|现在可以安全移除 {0}。|{0}は安全に取り外せます。|{0} kann jetzt sicher entfernt werden.
+Problem ejecting "{0}"|推出“{0}”时出错|「{0}」を取り出せません|Fehler beim Auswerfen von „{0}“
+"{0}"|“{0}”|「{0}」|„{0}“
+Copying {0} to {1}|正在将{0}复制到 {1}|{0}を{1}にコピー中|{0} wird nach {1} kopiert
+Moving {0} to {1}|正在将{0}移动到 {1}|{0}を{1}に移動中|{0} wird nach {1} bewegt
+Deleting {0}|正在删除{0}|{0}を削除中|{0} wird gelöscht
+Permanently deleting {0}|正在永久删除{0}|{0}を完全に削除中|{0} wird endgültig gelöscht
+Renaming to "{0}"|正在重命名为“{0}”|「{0}」に名前を変更中|Umbenennen in „{0}“
+Renaming {0}|正在重命名{0}|{0}の名前を変更中|{0} wird umbenannt
+Creating folder|正在创建文件夹|フォルダを作成中|Ordner wird erstellt
+Creating file|正在创建文件|ファイルを作成中|Datei wird erstellt
+Compressing {0} to "{1}"|正在将{0}压缩为“{1}”|{0}を「{1}」に圧縮中|{0} wird zu „{1}“ komprimiert
+Extracting {0}|正在解压{0}|{0}を展開中|{0} wird entpackt
+Restoring {0}|正在还原{0}|{0}を復元中|{0} wird wiederhergestellt
+about {0} min left|大约还需 {0} 分钟|残り約{0}分|noch ca. {0} Min.
+about {0} s left|大约还需 {0} 秒|残り約{0}秒|noch ca. {0} s
+{0} item(s) couldn't be processed|{0} 个项目无法处理|{0}項目を処理できませんでした|{0} Objekt(e) nicht verarbeitet
+{0}% · {1} of {2} items|{0}% · 第 {1} 项，共 {2} 项|{0}% · {1} / {2}項目|{0} % · {1} von {2} Objekten
+Retry|重试|再試行|Erneut versuchen
+Dismiss|忽略|閉じる|Ausblenden
+folder|文件夹|フォルダ|Ordner
+{0}: {1} · modified {2}|{0}：{1} · 修改于 {2}|{0}：{1} · 更新 {2}|{0}: {1} · geändert {2}
+Replace or skip files|替换或跳过文件|置き換えまたはスキップ|Ersetzen oder überspringen
+The destination "{0}" already has an item named "{1}".|目标“{0}”中已有名为“{1}”的项目。|「{0}」には「{1}」という項目がすでにあります。|In „{0}“ gibt es bereits ein Objekt namens „{1}“.
+Merge the folders|合并文件夹|フォルダを統合|Ordner zusammenführen
+Replace the file in the destination|替换目标中的文件|コピー先のファイルを置き換える|Datei im Ziel ersetzen
+Incoming|新项目|コピー元|Neu
+Existing|现有项目|コピー先|Vorhanden
+Skip this item|跳过此项目|この項目をスキップ|Dieses Objekt überspringen
+Keep both|保留两者|両方とも残す|Beide behalten
+The incoming item will be renamed, e.g. "name (2)"|新项目将被重命名，例如“名称 (2)”|コピー元は「名前 (2)」のように変更されます|Das neue Objekt wird umbenannt, z. B. „Name (2)“
+Do this for all conflicts|对所有冲突执行此操作|すべての競合に適用|Für alle Konflikte übernehmen
+Cancel operation|取消操作|操作を中止|Vorgang abbrechen
+{0} ({1} bytes) — {2}, {3}|{0}（{1} 字节）— {2}，{3}|{0}（{1}バイト）— {2}、{3}|{0} ({1} Byte) – {2}, {3}
+{0} file|{0} 个文件|{0}ファイル|{0} Datei
+{0} files|{0} 个文件|{0}ファイル|{0} Dateien
+{0} folder|{0} 个文件夹|{0}フォルダ|{0} Ordner
+{0} folders|{0} 个文件夹|{0}フォルダ|{0} Ordner
+Calculating…|正在计算…|計算中…|Wird berechnet …
+Location|位置|場所|Ort
+Created|创建时间|作成日時|Erstellt
+Modified|修改时间|更新日時|Geändert
+Drop to open side by side|松开以并排打开|ドロップして並べて表示|Loslassen für geteilte Ansicht
+Matches|匹配项|一致箇所|Treffer
+Select an item to see its details|选择项目以查看详细信息|項目を選択すると詳細が表示されます|Objekt wählen, um Details zu sehen
+Select a file to preview|选择文件以预览|ファイルを選択してプレビュー|Datei für Vorschau wählen
+Unreadable|无法读取|読み取れません|Nicht lesbar
+Calculating size…|正在计算大小…|サイズを計算中…|Größe wird berechnet …
+Showing first {0} lines|仅显示前 {0} 行|最初の{0}行を表示|Erste {0} Zeilen
+Can't preview this file: {0}|无法预览此文件：{0}|プレビューできません：{0}|Keine Vorschau möglich: {0}
+No preview available|无可用预览|プレビューできません|Keine Vorschau verfügbar
+Update checks are turned off for this build|此版本已关闭更新检查|このビルドでは更新確認が無効です|Updateprüfung ist in diesem Build deaktiviert
+This build was made with an empty ZEN_UPDATE_REPO.|此版本构建时 ZEN_UPDATE_REPO 为空。|ZEN_UPDATE_REPOが空の状態でビルドされています。|Dieser Build wurde mit leerem ZEN_UPDATE_REPO erstellt.
+You're up to date|已是最新版本|最新の状態です|Alles aktuell
+Zen Folders {0} is the newest version.|Zen Folders {0} 是最新版本。|Zen Folders {0}は最新版です。|Zen Folders {0} ist die neueste Version.
+Couldn't check for updates|无法检查更新|更新を確認できません|Updateprüfung fehlgeschlagen
+Updates only work in the installed Zen Folders app|仅已安装的 Zen Folders 应用支持更新|更新はインストール済みのアプリでのみ可能です|Updates funktionieren nur in der installierten App
+Automatic update checks are on|已开启自动检查更新|更新の自動確認はオンです|Automatische Updateprüfung ist an
+Automatic update checks are off|已关闭自动检查更新|更新の自動確認はオフです|Automatische Updateprüfung ist aus
+Zen Folders {0} is available.|Zen Folders {0} 可供更新。|Zen Folders {0}が利用できます。|Zen Folders {0} ist verfügbar.
+Release notes|发行说明|リリースノート|Versionshinweise
+Install and relaunch|安装并重新启动|インストールして再起動|Installieren und neu starten
+Download|下载|ダウンロード|Laden
+Later|稍后|後で|Später
+Skip this version|跳过此版本|このバージョンをスキップ|Version überspringen
+Downloading Zen Folders {0}… {1}%|正在下载 Zen Folders {0}… {1}%|Zen Folders {0}をダウンロード中… {1}%|Zen Folders {0} wird geladen … {1} %
+Verifying Zen Folders {0}…|正在验证 Zen Folders {0}…|Zen Folders {0}を検証中…|Zen Folders {0} wird geprüft …
+Zen Folders {0} is ready. Restart it to finish updating.|Zen Folders {0} 已就绪，重新启动即可完成更新。|Zen Folders {0}の準備ができました。再起動で更新が完了します。|Zen Folders {0} ist bereit. Neu starten zum Abschließen.
+Relaunch now|立即重新启动|今すぐ再起動|Jetzt neu starten
+Text to find|要查找的文本|検索する文字列|Suchtext
+Replace with|替换为|置換後|Ersetzen durch
+The starting number must be a whole number|起始编号必须是整数|開始番号は整数で入力してください|Die Startnummer muss eine ganze Zahl sein
+Rename {0} items|重命名 {0} 个项目|{0}項目の名前を変更|{0} Objekte umbenennen
+Replace text|替换文本|文字列を置換|Text ersetzen
+Number|编号|連番|Nummerieren
+Find|查找|検索文字列|Suchen nach
+Start at|起始编号|開始番号|Beginnen bei
+and {0} more|以及另外 {0} 项|ほか{0}項目|und {0} weitere
+"{0}" isn't a valid name|“{0}”不是有效的名称|「{0}」は無効な名前です|„{0}“ ist kein gültiger Name
+More than one item would be named "{0}"|将有多个项目命名为“{0}”|「{0}」という名前が重複します|Mehrere Objekte würden „{0}“ heißen
+Nothing would change|不会有任何更改|変更はありません|Nichts würde sich ändern
+Use as Background|用作背景|背景に使用|Als Hintergrund
+Choose a PNG, JPEG, WebP, GIF, BMP or TIFF picture|请选择 PNG、JPEG、WebP、GIF、BMP 或 TIFF 图片|PNG、JPEG、WebP、GIF、BMP、TIFFの画像を選んでください|Bitte ein PNG-, JPEG-, WebP-, GIF-, BMP- oder TIFF-Bild wählen
+System|跟随系统|システム|System
+Light|浅色|ライト|Hell
+Dark|深色|ダーク|Dunkel
+Dark gray|深灰|ダークグレー|Dunkelgrau
+Subtle|淡|弱|Dezent
+Medium|中|中|Mittel
+Strong|浓|強|Kräftig
+Appearance|外观|外観|Darstellung
+Theme|主题|テーマ|Design
+Accent colour|强调色|アクセントカラー|Akzentfarbe
+Background tint|背景色调|背景の色合い|Hintergrundton
+Background image|背景图片|背景画像|Hintergrundbild
+Image strength|图片浓度|画像の濃さ|Bildstärke
+Language|语言|言語|Sprache
+Choose image…|选择图片…|画像を選択…|Bild wählen …
+Remove|移除|削除|Entfernen
+Reset to default|恢复默认|初期設定に戻す|Zurücksetzen
+General|常规|一般|Allgemein
+Media|媒体|メディア|Medien
+Origin|来源|入手元|Herkunft
+Last opened|上次打开|最後に開いた日|Zuletzt geöffnet
+Dimensions|尺寸|大きさ|Abmessungen
+Color space|色彩空间|色空間|Farbraum
+Camera|相机|カメラ|Kamera
+Lens|镜头|レンズ|Objektiv
+Aperture|光圈|絞り|Blende
+Exposure|曝光时间|露出時間|Belichtung
+ISO|ISO|ISO|ISO
+Duration|时长|長さ|Dauer
+Codecs|编解码器|コーデック|Codecs
+Bitrate|比特率|ビットレート|Bitrate
+Sample rate|采样率|サンプルレート|Abtastrate
+Pages|页数|ページ数|Seiten
+Title|标题|タイトル|Titel
+Authors|作者|作成者|Autoren
+Where from|下载来源|入手先|Quelle
+{0} ({1} bytes)|{0}（{1} 字节）|{0}（{1}バイト）|{0} ({1} Byte)
+bytes|字节|バイト|Byte
+Folders|文件夹|フォルダ|Ordner
+Tiny (0 - 16 KB)|极小（0 - 16 KB）|極小（0～16 KB）|Winzig (0–16 KB)
+Small (16 KB - 1 MB)|小（16 KB - 1 MB）|小（16 KB～1 MB）|Klein (16 KB–1 MB)
+Medium (1 - 128 MB)|中（1 - 128 MB）|中（1～128 MB）|Mittel (1–128 MB)
+Large (128 MB - 1 GB)|大（128 MB - 1 GB）|大（128 MB～1 GB）|Groß (128 MB–1 GB)
+Huge (1 - 4 GB)|很大（1 - 4 GB）|特大（1～4 GB）|Riesig (1–4 GB)
+Gigantic (> 4 GB)|超大（> 4 GB）|超特大（4 GB超）|Gigantisch (> 4 GB)
+In the future|将来|未来|In der Zukunft
+Yesterday|昨天|昨日|Gestern
+Earlier this week|本周早些时候|今週|Früher in dieser Woche
+Last week|上周|先週|Letzte Woche
+Earlier this month|本月早些时候|今月|Früher in diesem Monat
+Earlier this year|今年早些时候|今年|Früher in diesem Jahr
+A long time ago|很久以前|かなり前|Vor langer Zeit
+Application|应用程序|アプリケーション|Programm
+{0} Package|{0} 包|{0}パッケージ|{0}-Paket
+File|文件|ファイル|Datei
+{0} File|{0} 文件|{0}ファイル|{0}-Datei
+Text Document|文本文档|テキスト文書|Textdokument
+Markdown Document|Markdown 文档|Markdown書類|Markdown-Dokument
+PDF Document|PDF 文档|PDF書類|PDF-Dokument
+JPEG Image|JPEG 图像|JPEG画像|JPEG-Bild
+PNG Image|PNG 图像|PNG画像|PNG-Bild
+GIF Image|GIF 图像|GIF画像|GIF-Bild
+HEIC Image|HEIC 图像|HEIC画像|HEIC-Bild
+SVG Image|SVG 图像|SVG画像|SVG-Bild
+WebP Image|WebP 图像|WebP画像|WebP-Bild
+MP3 Audio|MP3 音频|MP3オーディオ|MP3-Audio
+WAV Audio|WAV 音频|WAVオーディオ|WAV-Audio
+M4A Audio|M4A 音频|M4Aオーディオ|M4A-Audio
+MP4 Video|MP4 视频|MP4ビデオ|MP4-Video
+QuickTime Movie|QuickTime 影片|QuickTimeムービー|QuickTime-Film
+MKV Video|MKV 视频|MKVビデオ|MKV-Video
+Compressed (zipped) Folder|压缩（zipped）文件夹|圧縮（zip）フォルダー|ZIP-Ordner
+Disk Image|磁盘映像|ディスクイメージ|Disk-Image
+Disc Image|光盘映像|ディスクイメージ（ISO）|Abbilddatei
+Word Document|Word 文档|Word文書|Word-Dokument
+Excel Worksheet|Excel 工作表|Excelワークシート|Excel-Arbeitsblatt
+PowerPoint Presentation|PowerPoint 演示文稿|PowerPointプレゼンテーション|PowerPoint-Präsentation
+CSV File|CSV 文件|CSVファイル|CSV-Datei
+JSON File|JSON 文件|JSONファイル|JSON-Datei
+HTML Document|HTML 文档|HTML書類|HTML-Dokument
+Rust Source File|Rust 源文件|Rustソースファイル|Rust-Quelldatei
+C Source File|C 源文件|Cソースファイル|C-Quelldatei
+C Header File|C 头文件|Cヘッダーファイル|C-Headerdatei
+Python File|Python 文件|Pythonファイル|Python-Datei
+JavaScript File|JavaScript 文件|JavaScriptファイル|JavaScript-Datei
+TypeScript File|TypeScript 文件|TypeScriptファイル|TypeScript-Datei
+Shell Script|Shell 脚本|シェルスクリプト|Shell-Skript
+About Zen Folders|关于 Zen Folders|Zen Foldersについて|Über Zen Folders
+Check for Updates…|检查更新…|アップデートを確認…|Nach Updates suchen …
+Automatically Check for Updates (On/Off)|自动检查更新（开/关）|アップデートの自動確認（オン/オフ）|Automatisch nach Updates suchen (An/Aus)
+Quit Zen Folders|退出 Zen Folders|Zen Foldersを終了|Zen Folders beenden
+Edit|编辑|編集|Bearbeiten
+Go|前往|移動|Gehe zu
+New Tab|新建标签页|新規タブ|Neuer Tab
+New Folder|新建文件夹|新規フォルダ|Neuer Ordner
+Close Tab|关闭标签页|タブを閉じる|Tab schließen
+Select All|全选|すべてを選択|Alles auswählen
+Large Icons|大图标|大アイコン|Große Symbole
+Preview Pane|预览窗格|プレビューウィンドウ|Vorschaubereich
+Details Pane|详细信息窗格|詳細ウィンドウ|Detailbereich
+Show Hidden Items|显示隐藏项目|隠しファイルを表示|Ausgeblendete anzeigen
+Show File Extensions|显示文件扩展名|拡張子を表示|Dateiendungen anzeigen
+Back|后退|戻る|Zurück
+Forward|前进|進む|Vorwärts
+Up|向上|上へ|Nach oben
+Go to Address…|前往地址…|アドレスへ移動…|Zu Adresse gehen …
+Updates aren't configured for this build|此版本未配置更新|このビルドは更新に対応していません|Für diesen Build sind keine Updates eingerichtet
+Couldn't reach the update server: {0}|无法连接更新服务器：{0}|更新サーバーに接続できません：{0}|Updateserver nicht erreichbar: {0}
+GitHub's rate limit was reached; try again later|已达到 GitHub 访问上限，请稍后再试|GitHubの回数制限に達しました。後でお試しください|GitHub-Limit erreicht; bitte später erneut versuchen
+This update couldn't be verified and was not installed|无法验证此更新，未予安装|更新を検証できないためインストールしませんでした|Update nicht verifizierbar und nicht installiert
+The update couldn't be prepared: {0}|无法准备更新：{0}|更新を準備できません：{0}|Update konnte nicht vorbereitet werden: {0}
+Zen can't replace itself here (no write permission). Download the update manually.|没有写入权限，无法自行替换。请手动下载更新。|書き込み権限がないため置き換えできません。手動でダウンロードしてください。|Keine Schreibrechte zum Ersetzen. Bitte Update manuell laden.
+cannot copy or move a folder into itself|无法将文件夹复制或移动到其自身内部|フォルダをそれ自身の中にコピー・移動できません|Ein Ordner kann nicht in sich selbst kopiert oder bewegt werden
+an item named "{0}" already exists|已存在名为“{0}”的项目|「{0}」という項目はすでに存在します|Ein Objekt namens „{0}“ existiert bereits
+invalid name|名称无效|無効な名前です|Ungültiger Name
+job needs a destination folder|需要目标文件夹|保存先フォルダが必要です|Zielordner fehlt
+cancelled|已取消|キャンセルしました|Abgebrochen
+This archive is damaged or incomplete|此压缩包已损坏或不完整|アーカイブが壊れているか不完全です|Archiv ist beschädigt oder unvollständig
+Password-protected archives aren't supported yet|暂不支持加密压缩包|パスワード付きアーカイブは未対応です|Passwortgeschützte Archive werden noch nicht unterstützt
+This archive format isn't supported|不支持此压缩格式|この形式は未対応です|Archivformat wird nicht unterstützt
+Zen needs Full Disk Access to show the Trash|需要“完全磁盘访问权限”才能显示废纸篓|ゴミ箱の表示にはフルディスクアクセスが必要です|Für den Papierkorb ist Festplattenvollzugriff nötig
+The original location of "{0}" is unknown|“{0}”的原始位置未知|「{0}」の元の場所が不明です|Ursprungsort von „{0}“ ist unbekannt
+The latest release is missing its installer files|最新版本缺少安装文件|最新リリースにインストーラーがありません|Im neuesten Release fehlen die Installationsdateien

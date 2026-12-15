@@ -10,9 +10,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, thiserror::Error)]
 pub enum TrashError {
-    #[error("Zen needs Full Disk Access to show the Trash")]
+    #[error("{}", zen_core::i18n::tr("Zen needs Full Disk Access to show the Trash"))]
     PermissionDenied,
-    #[error("The original location of \"{0}\" is unknown")]
+    #[error("{}", zen_core::i18n::trf("The original location of \"{0}\" is unknown", &[&.0]))]
     NoOriginal(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),

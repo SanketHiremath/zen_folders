@@ -1,6 +1,8 @@
 //! One tab's folder contents: listing, live updates, sort/group/filter, selection, rename,
 //! drag & drop, and the Details / List / Icons / This Mac renderings.
 
+use zen_core::i18n::{tr, trf, trn};
+use crate::fit_text::fit_text;
 use crate::actions::*;
 use crate::assets::icon;
 use crate::icons::{self, IconKey};
@@ -102,6 +104,10 @@ pub enum FolderEvent {
     Navigate(PathBuf),
     /// Eject button on a This Mac drive tile.
     Eject(PathBuf),
+    /// ⌘-double-click or middle-click on a folder.
+    OpenInNewTab(PathBuf),
+    /// Rename was asked for with several items selected.
+    BatchRename,
     OpenFiles(Vec<PathBuf>),
     /// Right-click; `on_item` is false for the empty background.
     ContextMenu { position: Point<Pixels>, on_item: bool },
@@ -349,18 +355,18 @@ impl FolderView {
         }
         let n = format::group_thousands(self.entries.len() as u64);
         Some(match (&s.summary, s.running) {
-            (_, true) => format!("Searching… {n} results"),
+            (_, true) => trf("Searching… {0} results", &[&n]),
             (Some(sum), false) => {
-                let mut t = format!("{n} results in {:.1} s", sum.elapsed.as_secs_f64());
+                let mut t = trf("{0} results in {1} s", &[&n, &format!("{:.1}", sum.elapsed.as_secs_f64())]);
                 if sum.capped {
-                    t = format!("Showing first {n} results — refine your search");
+                    t = trf("Showing first {0} results — refine your search", &[&n]);
                 }
                 if sum.unreadable > 0 {
-                    t.push_str(&format!(" · {} folders couldn't be searched", sum.unreadable));
+                    t.push_str(&format!(" · {}", trf("{0} folders couldn't be searched", &[&sum.unreadable])));
                 }
                 t
             }
-            (None, false) => format!("{n} results"),
+            (None, false) => trf("{0} results", &[&n]),
         })
     }
 
@@ -630,7 +636,7 @@ impl FolderView {
                             Ok(r) => format!("~/{}", r.display()),
                             Err(_) => p.display().to_string(),
                         },
-                        None => "Unknown".to_string(),
+                        None => tr("Unknown").to_string(),
                     };
                     state.locations.insert(rel.clone(), loc);
                     state.items.insert(rel, item);
@@ -839,6 +845,12 @@ impl FolderView {
     }
 
     // ------------------------------------------------------------ prefs
+
+    /// Rebuilds text stored ahead of drawing (type names, group headings) after a language change.
+    pub fn relabel(&mut self, cx: &mut Context<Self>) {
+        self.resort();
+        cx.notify();
+    }
 
     pub fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
         self.prefs.mode = mode;
@@ -1053,7 +1065,18 @@ impl FolderView {
     // ------------------------------------------------------------ rename
 
     /// Starts inline rename of the single selected item.
+    /// Every item in the view, selected or not.
+    pub fn all_paths(&self) -> Vec<PathBuf> {
+        self.entries.iter().map(|e| self.item_path(&e.name)).collect()
+    }
+
     pub fn begin_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.selection.len() > 1 {
+            if !self.is_trash_view() {
+                cx.emit(FolderEvent::BatchRename);
+            }
+            return;
+        }
         let Some(name) = self.selection.cursor().map(CompactString::from).or_else(|| {
             self.selected_entries().first().map(|e| e.name.clone())
         }) else {
@@ -1142,7 +1165,9 @@ impl FolderView {
     fn click_item(&mut self, name: &str, ev: &MouseDownEvent, cx: &mut Context<Self>) {
         self.item_hit = true;
         let m = ev.modifiers;
-        if ev.click_count == 2 && !m.platform && !m.shift {
+        // ⌘-double-click on a folder opens a tab, so its second click mustn't toggle selection.
+        let opens_tab = m.platform && self.entry(name).is_some_and(|e| e.is_navigable());
+        if ev.click_count == 2 && (!m.platform || opens_tab) && !m.shift {
             return; // handled by on_click double-click
         }
         if ev.button == MouseButton::Right && self.selection.is_selected(name) {
@@ -1268,6 +1293,16 @@ impl FolderView {
         }
     }
 
+    /// Double-click: ⌘ on a folder opens it in a new tab.
+    fn double_click(&mut self, name: &str, new_tab: bool, cx: &mut Context<Self>) {
+        match self.entry(name) {
+            Some(e) if new_tab && e.is_navigable() && !self.is_trash_view() => {
+                cx.emit(FolderEvent::OpenInNewTab(self.item_path(&e.name)));
+            }
+            _ => self.open_item(name, cx),
+        }
+    }
+
     fn drag_payload(&self, name: &str) -> DraggedFiles {
         let paths = if self.selection.is_selected(name) {
             self.selected_paths()
@@ -1309,7 +1344,7 @@ impl FolderView {
             .flex()
             .items_center()
             .gap_1p5()
-            .child(div().min_w_0().truncate().child(SharedString::from(e.display_name(self.show_ext).to_string())))
+            .child(div().min_w_0().overflow_hidden().child(fit_text(e.display_name(self.show_ext).to_string())))
             .children(tag_dots(&self.tags_for(&e.name), t))
             .when(hits > 0, |d| {
                 d.child(
@@ -1397,7 +1432,7 @@ impl FolderView {
             }))
             .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                 if ev.click_count() == 2 && !this.in_row_whitespace(ev.position()) {
-                    this.open_item(&n3, cx);
+                    this.double_click(&n3, ev.modifiers().platform, cx);
                 }
             }));
         let drag_handle = |id: &str| {
@@ -1408,7 +1443,9 @@ impl FolderView {
 
         if let Some(target) = dir_target {
             let t2 = target.clone();
+            let t3 = target.clone();
             row = row
+                .on_mouse_down(MouseButton::Middle, cx.listener(move |_, _, _, cx| cx.emit(FolderEvent::OpenInNewTab(t3.clone()))))
                 .drag_over::<DraggedFiles>(|s, _, _, _| s)
                 .on_drag_move::<DraggedFiles>(cx.listener(move |this, ev: &gpui::DragMoveEvent<DraggedFiles>, _, cx| {
                     let inside = ev.bounds.contains(&ev.event.position);
@@ -1479,16 +1516,19 @@ impl FolderView {
         let name = e.name.clone();
         let selected = self.selection.is_selected(&name);
         let cut = cx.global::<CutSet>().0.contains(&self.item_path(&name));
-        let icon_el = self.entry_icon(e, size, cx);
+        let thumb = crate::thumbs::Key::for_entry(self.icon_base().join(e.name.as_str()), e)
+            .and_then(|key| crate::thumbs::thumbnail(key, cx));
+        let icon_el = match thumb {
+            Some(image) => img(image).size(px(size)).flex_none().object_fit(gpui::ObjectFit::Contain).into_any_element(),
+            None => self.entry_icon(e, size, cx),
+        };
         let label: AnyElement = if self.renaming.as_ref().is_some_and(|r| r.name == name) {
             self.name_cell(e, t)
         } else {
             div()
                 .w_full()
-                .text_center()
-                .line_clamp(2)
                 .text_xs()
-                .child(SharedString::from(e.display_name(self.show_ext).to_string()))
+                .child(fit_text(e.display_name(self.show_ext).to_string()).two_centered_lines())
                 .into_any_element()
         };
         let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
@@ -1524,7 +1564,7 @@ impl FolderView {
             }))
             .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                 if ev.click_count() == 2 {
-                    this.open_item(&n3, cx);
+                    this.double_click(&n3, ev.modifiers().platform, cx);
                 }
             }))
             .on_drag(self.drag_payload(&name), drag_preview)
@@ -1532,7 +1572,9 @@ impl FolderView {
             .child(label)
             .children(tag_dots(&self.tags_for(&name), t));
         if let Some(target) = dir_target {
+            let t3 = target.clone();
             tile = tile
+                .on_mouse_down(MouseButton::Middle, cx.listener(move |_, _, _, cx| cx.emit(FolderEvent::OpenInNewTab(t3.clone()))))
                 .drag_over::<DraggedFiles>({ let c = t.accent; move |s, _, _, _| s.border_color(c) })
                 .on_drop(cx.listener(move |_, files: &DraggedFiles, window, cx| {
                     if files.paths.contains(&target) {
@@ -1547,12 +1589,12 @@ impl FolderView {
     }
 
     fn render_header(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let date_label = if self.is_trash_view() { "Date deleted" } else { "Date modified" };
+        let date_label = if self.is_trash_view() { tr("Date deleted") } else { tr("Date modified") };
         let cols = [
-            ("Name", SortColumn::Name),
+            (tr("Name"), SortColumn::Name),
             (date_label, SortColumn::Modified),
-            ("Type", SortColumn::Type),
-            ("Size", SortColumn::Size),
+            (tr("Type"), SortColumn::Type),
+            (tr("Size"), SortColumn::Size),
         ];
         let sort = self.prefs.sort;
         div()
@@ -1627,7 +1669,7 @@ impl FolderView {
             }).collect();
         if self.search.is_some() || self.is_trash_view() {
             let active = sort.column == SortColumn::Folder;
-            let folder_label = if self.is_trash_view() { "Original location" } else { "Folder" };
+            let folder_label = if self.is_trash_view() { tr("Original location") } else { tr("Folder") };
             let at = self.col_order.iter().position(|c| *c == 0).map(|p| p + 1).unwrap_or(1);
             let folder = div()
                 .id("col-folder")
@@ -1660,7 +1702,7 @@ impl FolderView {
             .size_full()
             .overflow_y_scroll()
             .p_4()
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text_muted).mb_3().child("Devices and drives"))
+            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text_muted).mb_3().child(tr("Devices and drives")))
             .child(div().flex().flex_wrap().gap_3().children(self.volumes.iter().enumerate().map(|(i, v)| {
                 let p = v.mount_point.clone();
                 let ep = v.mount_point.clone();
@@ -1702,10 +1744,8 @@ impl FolderView {
                                     .flex()
                                     .items_center()
                                     .gap_1()
-                                    .child(div().flex_1().min_w_0().text_sm().text_color(t.text).truncate().child(format!(
-                                        "{}{}",
-                                        v.name,
-                                        if v.read_only { " (read-only)" } else { "" }
+                                    .child(div().flex_1().min_w_0().text_sm().text_color(t.text).overflow_hidden().child(fit_text(
+                                        if v.read_only { trf("{0} (read-only)", &[&v.name]) } else { v.name.to_string() },
                                     )))
                                     .when(ejectable, |d| {
                                         d.child(
@@ -1727,12 +1767,11 @@ impl FolderView {
                                     }),
                             )
                             .child(capacity_bar(frac, t))
-                            .child(div().text_xs().text_color(t.text_muted).truncate().child(format!(
-                                "{} free of {}",
-                                format::size_human(v.free),
-                                format::size_human(v.total),
-                            )))
-                            .child(div().text_xs().text_color(t.text_faint).truncate().child(v.format.to_string())),
+                            .child(div().text_xs().text_color(t.text_muted).overflow_hidden().child(fit_text(trf(
+                                "{0} free of {1}",
+                                &[&format::size_human(v.free), &format::size_human(v.total)],
+                            ))))
+                            .child(div().text_xs().text_color(t.text_faint).overflow_hidden().child(fit_text(v.format.to_string()))),
                     )
             })))
             .into_any_element()
@@ -1760,7 +1799,7 @@ impl FolderView {
                         .text_color(t.accent_text)
                         .text_sm()
                         .cursor_pointer()
-                        .child("Open Privacy & Security settings")
+                        .child(tr("Open Privacy & Security settings"))
                         .on_click(cx.listener(|_, _, _, _| {
                             let _ = zen_mac::open(Path::new(
                                 "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
@@ -1776,7 +1815,7 @@ fn drag_preview(files: &DraggedFiles, _: Point<Pixels>, _: &mut Window, cx: &mut
     let label = if files.paths.len() == 1 {
         files.paths[0].file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
     } else {
-        format!("{} items", files.paths.len())
+        trn(files.paths.len() as u64, "{0} item", "{0} items")
     };
     cx.new(|_| DragPreview { label: label.into() })
 }
@@ -1803,7 +1842,7 @@ fn tag_dots(tags: &[zen_core::tags::Tag], t: &Theme) -> Option<AnyElement> {
 }
 
 fn cell(text: String, w: f32, color: gpui::Hsla) -> impl IntoElement {
-    div().w(px(w)).flex_none().truncate().pr_2().text_color(color).child(text)
+    div().w(px(w)).flex_none().overflow_hidden().pr_2().text_color(color).child(fit_text(text))
 }
 
 pub fn capacity_bar(frac: f32, t: &Theme) -> impl IntoElement {
@@ -1833,16 +1872,16 @@ impl Render for FolderView {
         } else if let Some(err) = &self.error {
             let privacy = matches!(err, ListError::PermissionDenied(_));
             let msg = match err {
-                ListError::PermissionDenied(_) => "Zen doesn't have permission to open this folder.".to_string(),
-                ListError::NotFound(_) => "This folder no longer exists.".to_string(),
+                ListError::PermissionDenied(_) => tr("Zen doesn't have permission to open this folder.").to_string(),
+                ListError::NotFound(_) => tr("This folder no longer exists.").to_string(),
                 other => other.to_string(),
             };
             self.render_message(&t, msg, privacy, cx)
         } else if self.rows.is_empty() && !self.loading {
             let msg = match &self.search {
-                Some(s) if s.running => "Searching…".to_string(),
-                Some(s) => s.error.clone().unwrap_or_else(|| "No items match your search.".into()),
-                None => "This folder is empty.".into(),
+                Some(s) if s.running => tr("Searching…").to_string(),
+                Some(s) => s.error.clone().unwrap_or_else(|| tr("No items match your search.").into()),
+                None => tr("This folder is empty.").into(),
             };
             self.render_message(&t, msg, false, cx)
         } else if let Some(size) = self.prefs.mode.icon_px() {
@@ -1979,7 +2018,7 @@ impl Render for FolderView {
                 d.child(self.render_header(&t, cx))
             })
             .when(self.loading && self.rows.is_empty(), |d| {
-                d.child(div().p_4().text_sm().text_color(t.text_faint).child("Loading…"))
+                d.child(div().p_4().text_sm().text_color(t.text_faint).child(tr("Loading…")))
             })
             .child(body)
             .children(self.render_marquee(&t))

@@ -25,6 +25,8 @@ pub enum JobKind {
     DeletePermanently,
     /// Rename the single source to `new_name` within its directory.
     Rename { new_name: String },
+    /// Rename `sources[i]` to `names[i]` within its directory, all or nothing.
+    RenameMany { names: Vec<String> },
     /// Create a folder named (uniquely) `name` in `dest`.
     NewFolder { name: String },
     /// Create an empty file named (uniquely) `name` in `dest`.
@@ -116,15 +118,15 @@ pub enum OpsError {
     Io(#[from] std::io::Error),
     #[error("{0}")]
     Mac(#[from] zen_mac::MacError),
-    #[error("cannot copy or move a folder into itself")]
+    #[error("{}", zen_core::i18n::tr("cannot copy or move a folder into itself"))]
     IntoItself,
-    #[error("an item named \"{0}\" already exists")]
+    #[error("{}", zen_core::i18n::trf("an item named \"{0}\" already exists", &[&.0]))]
     Exists(String),
-    #[error("invalid name")]
+    #[error("{}", zen_core::i18n::tr("invalid name"))]
     InvalidName,
-    #[error("job needs a destination folder")]
+    #[error("{}", zen_core::i18n::tr("job needs a destination folder"))]
     NoDestination,
-    #[error("cancelled")]
+    #[error("{}", zen_core::i18n::tr("cancelled"))]
     Cancelled,
 }
 

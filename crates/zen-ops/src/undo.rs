@@ -1,4 +1,4 @@
-use crate::exec::{move_path, remove_any};
+use crate::exec::{move_path, remove_any, rename_all};
 use crate::OpsError;
 use std::path::PathBuf;
 
@@ -15,6 +15,8 @@ pub enum UndoRecord {
     Copied(Vec<PathBuf>),
     Renamed { from: PathBuf, to: PathBuf },
     Created(PathBuf),
+    /// (from, to) of a batch rename.
+    RenamedMany(Vec<(PathBuf, PathBuf)>),
 }
 
 impl UndoRecord {
@@ -25,7 +27,7 @@ impl UndoRecord {
             UndoRecord::Untrashed(_) => "Restore",
             UndoRecord::Moved(_) => "Move",
             UndoRecord::Copied(_) => "Copy",
-            UndoRecord::Renamed { .. } => "Rename",
+            UndoRecord::Renamed { .. } | UndoRecord::RenamedMany(_) => "Rename",
             UndoRecord::Created(_) => "New",
         }
     }
@@ -59,6 +61,11 @@ pub fn reverse(rec: &UndoRecord) -> Result<UndoRecord, OpsError> {
         UndoRecord::Renamed { from, to } => {
             std::fs::rename(to, from)?;
             UndoRecord::Renamed { from: to.clone(), to: from.clone() }
+        }
+        UndoRecord::RenamedMany(pairs) => {
+            let back: Vec<_> = pairs.iter().map(|(from, to)| (to.clone(), from.clone())).collect();
+            rename_all(&back)?;
+            UndoRecord::RenamedMany(back)
         }
     })
 }

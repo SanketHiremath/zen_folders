@@ -1,5 +1,6 @@
 //! Update checks, download/verify/stage, banner and relaunch (engine in `zen-update`).
 
+use zen_core::i18n::{tr, trf};
 use crate::actions::{CheckForUpdates, ToggleAutoUpdate};
 use crate::theme::Theme;
 use crate::workspace::Workspace;
@@ -67,7 +68,7 @@ impl Workspace {
         if !self.update_cfg.can_check() {
             if manual {
                 if let Some(w) = window {
-                    drop(w.prompt(PromptLevel::Info, "Update checks are turned off for this build", Some("This build was made with an empty ZEN_UPDATE_REPO."), &["OK"], cx));
+                    drop(w.prompt(PromptLevel::Info, tr("Update checks are turned off for this build"), Some(tr("This build was made with an empty ZEN_UPDATE_REPO.")), &[tr("OK")], cx));
                 }
             }
             return;
@@ -100,13 +101,13 @@ impl Workspace {
                     Ok(None) => {
                         ws.update = UpdateState::Idle;
                         if manual {
-                            ws.notify_dialog(window_handle, "You're up to date", &format!("Zen Folders {CURRENT} is the newest version."), cx);
+                            ws.notify_dialog(window_handle, tr("You're up to date"), &trf("Zen Folders {0} is the newest version.", &[&CURRENT]), cx);
                         }
                     }
                     Err(e) => {
                         ws.update = UpdateState::Idle;
                         if manual {
-                            ws.notify_dialog(window_handle, "Couldn't check for updates", &e.to_string(), cx);
+                            ws.notify_dialog(window_handle, tr("Couldn't check for updates"), &e.to_string(), cx);
                         }
                     }
                 }
@@ -119,7 +120,7 @@ impl Workspace {
     fn notify_dialog(&self, window: Option<gpui::AnyWindowHandle>, title: &str, detail: &str, cx: &mut Context<Self>) {
         let (title, detail) = (title.to_string(), detail.to_string());
         if let Some(h) = window {
-            let _ = h.update(cx, |_, w, cx| drop(w.prompt(PromptLevel::Info, &title, Some(&detail), &["OK"], cx)));
+            let _ = h.update(cx, |_, w, cx| drop(w.prompt(PromptLevel::Info, &title, Some(&detail), &[tr("OK")], cx)));
         }
     }
 
@@ -147,7 +148,7 @@ impl Workspace {
             return;
         }
         let Some(app) = current_app() else {
-            self.update = UpdateState::Error("Updates only work in the installed Zen Folders app".into());
+            self.update = UpdateState::Error(tr("Updates only work in the installed Zen Folders app").into());
             cx.notify();
             return;
         };
@@ -236,7 +237,7 @@ impl Workspace {
 
     pub(crate) fn toggle_auto_update(&mut self, _: &ToggleAutoUpdate, _: &mut Window, cx: &mut Context<Self>) {
         self.state.auto_update = !self.state.auto_update;
-        let msg = if self.state.auto_update { "Automatic update checks are on" } else { "Automatic update checks are off" };
+        let msg = if self.state.auto_update { tr("Automatic update checks are on") } else { tr("Automatic update checks are off") };
         self.show_banner(msg.into(), cx);
         self.persist(cx);
     }
@@ -260,30 +261,30 @@ impl Workspace {
             UpdateState::Available(rel) => {
                 let page = rel.page_url.clone();
                 (
-                    format!("Zen Folders {} is available.", rel.version),
+                    trf("Zen Folders {0} is available.", &[&rel.version]),
                     vec![
-                        link("upd-notes", "Release notes", false).on_click(move |_, _, _| {
+                        link("upd-notes", tr("Release notes"), false).on_click(move |_, _, _| {
                             let _ = zen_mac::open(std::path::Path::new(&page));
                         }).into_any_element(),
                         if self.can_install_update() {
-                            link("upd-install", "Install and relaunch", true).on_click(cx.listener(|ws, _, _, cx| ws.install_update(cx))).into_any_element()
+                            link("upd-install", tr("Install and relaunch"), true).on_click(cx.listener(|ws, _, _, cx| ws.install_update(cx))).into_any_element()
                         } else {
-                            link("upd-download", "Download", true).on_click(cx.listener(|ws, _, _, cx| ws.open_download_page(cx))).into_any_element()
+                            link("upd-download", tr("Download"), true).on_click(cx.listener(|ws, _, _, cx| ws.open_download_page(cx))).into_any_element()
                         },
-                        link("upd-later", "Later", false).on_click(cx.listener(|ws, _, _, cx| ws.dismiss_update(cx))).into_any_element(),
-                        link("upd-skip", "Skip this version", false).on_click(cx.listener(|ws, _, _, cx| ws.skip_update(cx))).into_any_element(),
+                        link("upd-later", tr("Later"), false).on_click(cx.listener(|ws, _, _, cx| ws.dismiss_update(cx))).into_any_element(),
+                        link("upd-skip", tr("Skip this version"), false).on_click(cx.listener(|ws, _, _, cx| ws.skip_update(cx))).into_any_element(),
                     ],
                 )
             }
-            UpdateState::Downloading(rel, f) => (format!("Downloading Zen Folders {}… {}%", rel.version, (f * 100.0) as u32), vec![]),
-            UpdateState::Verifying(rel) => (format!("Verifying Zen Folders {}…", rel.version), vec![]),
+            UpdateState::Downloading(rel, f) => (trf("Downloading Zen Folders {0}… {1}%", &[&rel.version, &((f * 100.0) as u32)]), vec![]),
+            UpdateState::Verifying(rel) => (trf("Verifying Zen Folders {0}…", &[&rel.version]), vec![]),
             UpdateState::Ready(rel, _) => (
-                format!("Zen Folders {} is ready. Restart it to finish updating.", rel.version),
-                vec![link("upd-relaunch", "Relaunch now", true).on_click(cx.listener(|ws, _, _, cx| ws.relaunch_into_update(cx))).into_any_element()],
+                trf("Zen Folders {0} is ready. Restart it to finish updating.", &[&rel.version]),
+                vec![link("upd-relaunch", tr("Relaunch now"), true).on_click(cx.listener(|ws, _, _, cx| ws.relaunch_into_update(cx))).into_any_element()],
             ),
             UpdateState::Error(e) => (
                 e.clone(),
-                vec![link("upd-dismiss", "Dismiss", false).on_click(cx.listener(|ws, _, _, cx| ws.dismiss_update(cx))).into_any_element()],
+                vec![link("upd-dismiss", tr("Dismiss"), false).on_click(cx.listener(|ws, _, _, cx| ws.dismiss_update(cx))).into_any_element()],
             ),
         };
         Some(

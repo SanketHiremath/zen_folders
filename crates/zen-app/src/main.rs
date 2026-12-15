@@ -1,10 +1,14 @@
 //! Zen Folders — a fast, Windows-Explorer-style file manager for macOS.
 
 mod actions;
+mod appearance;
 mod assets;
+mod batch_rename;
 mod chrome;
+mod fit_text;
 mod folder_view;
 mod icons;
+mod menus;
 mod open_request;
 mod overlays;
 mod preview_pane;
@@ -12,6 +16,7 @@ mod selection;
 mod state;
 mod text_input;
 mod theme;
+mod thumbs;
 mod updater;
 mod workspace;
 
@@ -19,7 +24,7 @@ mod workspace;
 mod ui_tests;
 
 use gpui::{
-    point, px, size, App, AppContext, Application, Bounds, Menu, MenuItem, TitlebarOptions,
+    point, px, size, App, AppContext, Application, Bounds, TitlebarOptions,
     WindowBounds, WindowOptions,
 };
 
@@ -51,64 +56,6 @@ fn main() {
         });
         zen_mac::set_app_icon(include_bytes!("../assets/appicon/AppIcon-1024.png"));
         cx.on_action(|_: &actions::Quit, cx| cx.quit());
-        cx.set_menus(vec![
-            Menu {
-                name: "Zen Folders".into(),
-                items: vec![
-                    MenuItem::action("About Zen Folders", actions::About),
-                    MenuItem::action("Check for Updates…", actions::CheckForUpdates),
-                    MenuItem::action("Automatically Check for Updates (On/Off)", actions::ToggleAutoUpdate),
-                    MenuItem::separator(),
-                    MenuItem::action("Quit Zen Folders", actions::Quit),
-                ],
-            },
-            Menu {
-                name: "File".into(),
-                items: vec![
-                    MenuItem::action("New Tab", actions::NewTab),
-                    MenuItem::action("New Folder", actions::NewFolder),
-                    MenuItem::separator(),
-                    MenuItem::action("Close Tab", actions::CloseTab),
-                    MenuItem::action("Properties", actions::Properties),
-                ],
-            },
-            Menu {
-                name: "Edit".into(),
-                items: vec![
-                    MenuItem::action("Undo", actions::Undo),
-                    MenuItem::action("Redo", actions::Redo),
-                    MenuItem::separator(),
-                    MenuItem::action("Cut", actions::Cut),
-                    MenuItem::action("Copy", actions::Copy),
-                    MenuItem::action("Paste", actions::Paste),
-                    MenuItem::action("Select All", actions::SelectAll),
-                ],
-            },
-            Menu {
-                name: "View".into(),
-                items: vec![
-                    MenuItem::action("Large Icons", actions::ViewIconsLarge),
-                    MenuItem::action("List", actions::ViewList),
-                    MenuItem::action("Details", actions::ViewDetails),
-                    MenuItem::separator(),
-                    MenuItem::action("Preview Pane", actions::TogglePreviewPane),
-                    MenuItem::action("Details Pane", actions::ToggleDetailsPane),
-                    MenuItem::action("Quick Look", actions::QuickLook),
-                    MenuItem::separator(),
-                    MenuItem::action("Show Hidden Items", actions::ToggleHidden),
-                    MenuItem::action("Show File Extensions", actions::ToggleExtensions),
-                ],
-            },
-            Menu {
-                name: "Go".into(),
-                items: vec![
-                    MenuItem::action("Back", actions::GoBack),
-                    MenuItem::action("Forward", actions::GoForward),
-                    MenuItem::action("Up", actions::GoUp),
-                    MenuItem::action("Go to Address…", actions::FocusAddress),
-                ],
-            },
-        ]);
 
         let bounds = Bounds::centered(None, size(px(1180.), px(740.)), cx);
         let opened = cx.open_window(

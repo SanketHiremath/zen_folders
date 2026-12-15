@@ -1,3 +1,4 @@
+use zen_core::i18n::tr;
 use chrono::NaiveDate;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,13 +29,13 @@ impl Kind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Image => "Picture",
-            Kind::Video => "Video",
-            Kind::Audio => "Music",
-            Kind::Document => "Document",
-            Kind::Code => "Code",
-            Kind::Archive => "Archive",
-            Kind::Folder => "Folder",
+            Kind::Image => tr("Picture"),
+            Kind::Video => tr("Video"),
+            Kind::Audio => tr("Music"),
+            Kind::Document => tr("Document"),
+            Kind::Code => tr("Code"),
+            Kind::Archive => tr("Archive"),
+            Kind::Folder => tr("Folder"),
         }
     }
 

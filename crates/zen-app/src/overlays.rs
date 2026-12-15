@@ -1,6 +1,8 @@
 //! Floating UI: context menus, file-operation progress, conflict dialog, properties, and the
 //! Workspace's root `Render` impl.
 
+use crate::fit_text::fit_text;
+use zen_core::i18n::{tr, trf, trn};
 use crate::assets::icon;
 use crate::icons::{self, IconKey};
 use crate::theme::{theme, Theme};
@@ -13,13 +15,17 @@ use zen_core::format;
 use zen_ops::{ConflictChoice, ConflictReply, JobKind};
 
 impl Workspace {
-    fn render_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_menu(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let menu = self.menu.as_ref().filter(|m| !m.native)?;
         let el = div()
             .id("context-menu")
+            .debug_selector(|| "context-menu".into())
             .occlude()
             .min_w(px(220.))
             .max_w(px(360.))
+            // A menu longer than the window scrolls instead of running off the bottom.
+            .max_h(window.viewport_size().height - px(16.))
+            .overflow_y_scroll()
             .py_1()
             .rounded_lg()
             .border_1()
@@ -38,6 +44,7 @@ impl Workspace {
                 let fg = if item.enabled { t.text } else { t.text_faint };
                 div()
                     .id(("menu-item", ix))
+                    .when(ix + 1 == menu.items.len(), |d| d.debug_selector(|| "menu-item-last".into()))
                     .mx_1()
                     .h(px(28.))
                     .px_2()
@@ -50,7 +57,7 @@ impl Workspace {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, window, cx| this.run_menu_item(ix, window, cx)))
                     .child(div().w(px(14.)).child(if item.checked { "✓" } else { "" }))
-                    .child(div().flex_1().truncate().child(item.label.clone()))
+                    .child(div().flex_1().overflow_hidden().child(fit_text(item.label.clone())))
                     .when_some(item.shortcut.clone(), |d, k| d.child(div().text_xs().opacity(0.6).child(k)))
                     .into_any_element()
             }));
@@ -63,7 +70,7 @@ impl Workspace {
         let visible: Vec<&JobView> = self
             .jobs
             .iter()
-            .filter(|j| !matches!(j.job.kind, JobKind::Rename { .. } | JobKind::NewFolder { .. } | JobKind::NewFile { .. }))
+            .filter(|j| !matches!(j.job.kind, JobKind::Rename { .. } | JobKind::RenameMany { .. } | JobKind::NewFolder { .. } | JobKind::NewFile { .. }))
             .filter(|j| j.started.elapsed().as_millis() > 300 || j.conflict.is_some() || j.summary.as_ref().is_some_and(|s| !s.failures.is_empty()))
             .collect();
         if visible.is_empty() {
@@ -96,7 +103,7 @@ impl Workspace {
         let speed = j.speed();
         let eta = if speed > 1.0 && p.bytes_total > p.bytes_done {
             let secs = ((p.bytes_total - p.bytes_done) as f64 / speed) as u64;
-            format!(" · about {} left", if secs >= 60 { format!("{} min", secs / 60 + 1) } else { format!("{secs} s") })
+            format!(" · {}", if secs >= 60 { trf("about {0} min left", &[&(secs / 60 + 1)]) } else { trf("about {0} s left", &[&secs]) })
         } else {
             String::new()
         };
@@ -106,15 +113,13 @@ impl Workspace {
         let max_speed = j.speed_history.iter().cloned().fold(1.0f32, f32::max);
 
         let status = if !failures.is_empty() {
-            format!("{} item(s) couldn't be processed", failures.len())
+            trf("{0} item(s) couldn't be processed", &[&failures.len()])
         } else if finished {
-            "Done".to_string()
+            tr("Done").to_string()
         } else {
             format!(
-                "{}% · {} of {} items{}{}",
-                (frac * 100.0) as u32,
-                p.items_done,
-                p.items_total,
+                "{}{}{}",
+                trf("{0}% · {1} of {2} items", &[&((frac * 100.0) as u32), &p.items_done, &p.items_total]),
                 if speed > 1.0 { format!(" · {}/s", format::size_human(speed as u64)) } else { String::new() },
                 eta
             )
@@ -137,7 +142,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_1().truncate().text_sm().font_weight(FontWeight::MEDIUM).text_color(t.text).child(j.title.clone()))
+                    .child(div().flex_1().overflow_hidden().text_sm().font_weight(FontWeight::MEDIUM).text_color(t.text).child(fit_text(j.title.clone())))
                     .when(!finished, |d| {
                         let h1 = j.handle.clone();
                         d.child(
@@ -189,8 +194,8 @@ impl Workspace {
                         .flex()
                         .gap_2()
                         .justify_end()
-                        .child(button("job-retry", "Retry", true, t).on_click(cx.listener(move |this, _, _, cx| this.retry_job(id, cx))))
-                        .child(button("job-dismiss", "Dismiss", false, t).on_click(cx.listener(move |this, _, _, cx| this.dismiss_job(id, cx)))),
+                        .child(button("job-retry", tr("Retry"), true, t).on_click(cx.listener(move |this, _, _, cx| this.retry_job(id, cx))))
+                        .child(button("job-dismiss", tr("Dismiss"), false, t).on_click(cx.listener(move |this, _, _, cx| this.dismiss_job(id, cx)))),
                 )
             })
             .into_any_element()
@@ -203,7 +208,7 @@ impl Workspace {
         let name = req.dst.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let dest_label = req.dst.parent().map(|p| self.path_label(p)).unwrap_or_default();
         let detail = |label: &str, size: u64, m: Option<std::time::SystemTime>| {
-            format!("{label}: {} · modified {}", if req.is_dir { "folder".to_string() } else { format::size_human(size) }, format::date(m))
+            trf("{0}: {1} · modified {2}", &[&label, &if req.is_dir { tr("folder").to_string() } else { format::size_human(size) }, &format::date(m)])
         };
         let option = |ix: usize, title: &'static str, sub: String, choice: ConflictChoice, cx: &mut Context<Self>| {
             div()
@@ -230,11 +235,11 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Replace or skip files"))
-                .child(div().text_sm().text_color(t.text_muted).child(format!("The destination \"{dest_label}\" already has an item named \"{name}\".")))
-                .child(option(0, if req.is_dir { "Merge the folders" } else { "Replace the file in the destination" }, detail("Incoming", req.src_size, req.src_modified), ConflictChoice::Replace, cx))
-                .child(option(1, "Skip this item", detail("Existing", req.dst_size, req.dst_modified), ConflictChoice::Skip, cx))
-                .child(option(2, "Keep both", "The incoming item will be renamed, e.g. \"name (2)\"".into(), ConflictChoice::KeepBoth, cx))
+                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(tr("Replace or skip files")))
+                .child(div().text_sm().text_color(t.text_muted).child(trf("The destination \"{0}\" already has an item named \"{1}\".", &[&dest_label, &name])))
+                .child(option(0, if req.is_dir { tr("Merge the folders") } else { tr("Replace the file in the destination") }, detail(tr("Incoming"), req.src_size, req.src_modified), ConflictChoice::Replace, cx))
+                .child(option(1, tr("Skip this item"), detail(tr("Existing"), req.dst_size, req.dst_modified), ConflictChoice::Skip, cx))
+                .child(option(2, tr("Keep both"), tr("The incoming item will be renamed, e.g. \"name (2)\"").into(), ConflictChoice::KeepBoth, cx))
                 .child(
                     div()
                         .id("apply-all")
@@ -262,9 +267,9 @@ impl Workspace {
                                 .text_color(t.accent_text)
                                 .child(if all { "✓" } else { "" }),
                         )
-                        .child("Do this for all conflicts"),
+                        .child(tr("Do this for all conflicts")),
                 )
-                .child(div().flex().justify_end().child(button("conflict-cancel", "Cancel operation", false, t).on_click(cx.listener(move |this, _, _, cx| {
+                .child(div().flex().justify_end().child(button("conflict-cancel", tr("Cancel operation"), false, t).on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(j) = this.jobs.iter().find(|j| j.handle.id == id) {
                         j.handle.cancel();
                     }
@@ -282,14 +287,20 @@ impl Workspace {
             None => svg().path(icon("properties")).size(px(40.)).text_color(t.text_muted).into_any_element(),
         };
         let size = match d.size {
-            Some((bytes, files, folders)) => format!(
-                "{} ({} bytes) — {} files, {} folders",
-                format::size_human(bytes),
-                format::group_thousands(bytes),
-                format::group_thousands(files),
-                format::group_thousands(folders.saturating_sub(if d.kind == "File folder" { 1 } else { 0 }))
-            ),
-            None => "Calculating…".into(),
+            Some((bytes, files, folders)) => {
+                // The folder being described isn't counted as one of its own.
+                let folders = folders.saturating_sub(u64::from(d.kind == tr("File folder")));
+                trf(
+                    "{0} ({1} bytes) — {2}, {3}",
+                    &[
+                        &format::size_human(bytes),
+                        &format::group_thousands(bytes),
+                        &trn(files, "{0} file", "{0} files"),
+                        &trn(folders, "{0} folder", "{0} folders"),
+                    ],
+                )
+            }
+            None => tr("Calculating…").into(),
         };
         let row = |k: &str, v: String| {
             div()
@@ -297,7 +308,7 @@ impl Workspace {
                 .gap_3()
                 .text_sm()
                 .child(div().w(px(90.)).flex_none().text_color(t.text_muted).child(k.to_string()))
-                .child(div().flex_1().text_color(t.text).child(v))
+                .child(div().flex_1().min_w_0().text_color(t.text).child(v))
         };
         Some(modal(
             t,
@@ -307,22 +318,22 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(div().flex().items_center().gap_3().child(icon_el).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(t.text).truncate().child(d.title.clone())))
+                .child(div().flex().items_center().gap_3().child(icon_el).child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(t.text).overflow_hidden().child(fit_text(d.title.clone()))))
                 .child(div().h(px(1.)).bg(t.divider))
-                .child(row("Type", d.kind.clone()))
-                .child(row("Location", d.location.clone()))
-                .child(row("Size", size))
+                .child(row(tr("Type"), d.kind.clone()))
+                .child(row(tr("Location"), d.location.clone()))
+                .child(row(tr("Size"), size))
                 .child(div().h(px(1.)).bg(t.divider))
-                .child(row("Created", format::date(d.created)))
-                .child(row("Modified", format::date(d.modified)))
-                .child(div().flex().justify_end().child(button("props-ok", "OK", true, t).on_click(cx.listener(|this, _, _, cx| this.close_props(cx)))))
+                .child(row(tr("Created"), format::date(d.created)))
+                .child(row(tr("Modified"), format::date(d.modified)))
+                .child(div().flex().justify_end().child(button("props-ok", tr("OK"), true, t).on_click(cx.listener(|this, _, _, cx| this.close_props(cx)))))
                 .into_any_element(),
             cx,
         ))
     }
 }
 
-fn button(id: &'static str, label: &'static str, primary: bool, t: &Theme) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn button(id: &'static str, label: &'static str, primary: bool, t: &Theme) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .px_3()
@@ -335,7 +346,7 @@ fn button(id: &'static str, label: &'static str, primary: bool, t: &Theme) -> gp
         .child(label)
 }
 
-fn modal(t: &Theme, content: AnyElement, _cx: &mut Context<Workspace>) -> AnyElement {
+pub(crate) fn modal(t: &Theme, content: AnyElement, _cx: &mut Context<Workspace>) -> AnyElement {
     deferred(
         div()
             .id("modal-backdrop")
@@ -391,7 +402,7 @@ impl Workspace {
                                 .text_xs()
                                 .text_color(if focused { t.text } else { t.text_muted })
                                 .child(svg().path(icon(if is_right { "pane" } else { "view" })).size(px(12.)).text_color(if focused { t.accent } else { t.text_faint }))
-                                .child(div().flex_1().min_w_0().truncate().child(title))
+                                .child(div().flex_1().min_w_0().overflow_hidden().child(fit_text(title)))
                                 .when(is_right, |d| {
                                     d.child(
                                         div()
@@ -421,6 +432,7 @@ impl Workspace {
                             .h_full()
                             .flex_none()
                             .cursor_col_resize()
+                                .bg(t.bg)
                             .child(div().mx_auto().w(px(1.)).h_full().bg(t.border))
                             .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, cx| {
                                 this.split_resizing = true;
@@ -474,7 +486,7 @@ impl Workspace {
                                 .justify_center()
                                 .text_sm()
                                 .text_color(accent)
-                                .child("Drop to open side by side"),
+                                .child(tr("Drop to open side by side")),
                         ),
                 )
             })
@@ -483,7 +495,7 @@ impl Workspace {
 }
 
 impl Render for Workspace {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme(cx);
         let view = self.view(cx);
         let root = div()
@@ -494,9 +506,13 @@ impl Render for Workspace {
             .size_full()
             .flex()
             .flex_col()
-            .bg(t.bg)
+            .bg(t.base)
             .text_color(t.text)
-            .font_family(".SystemUIFont");
+            .font_family(".SystemUIFont")
+            // Behind everything else, which is see-through when an image is set.
+            .when_some(self.state.appearance.image.clone(), |d, path| {
+                d.child(img(path).absolute().top_0().left_0().size_full().object_fit(gpui::ObjectFit::Cover))
+            });
         let root = self
             .register_actions(root, cx)
             .on_mouse_move(cx.listener(|this, ev: &gpui::MouseMoveEvent, window, cx| {
@@ -543,7 +559,7 @@ impl Render for Workspace {
                     .min_h_0()
                     .flex()
                     .child(self.render_sidebar(&t, cx))
-                    .child(div().w(px(5.)).h_full().flex_none().id("sidebar-resize").cursor_col_resize().on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, ev: &gpui::MouseDownEvent, _, cx| {
+                    .child(div().w(px(5.)).h_full().flex_none().bg(t.bg).id("sidebar-resize").cursor_col_resize().on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, ev: &gpui::MouseDownEvent, _, cx| {
                         if ev.click_count >= 2 {
                             this.state.sidebar_width = crate::workspace::SIDEBAR_W;
                             this.persist(cx);
@@ -562,6 +578,7 @@ impl Render for Workspace {
                                 .h_full()
                                 .flex_none()
                                 .cursor_col_resize()
+                                .bg(t.bg)
                                 .child(div().mx_auto().w(px(1.)).h_full().bg(t.border))
                                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, ev: &gpui::MouseDownEvent, _, cx| {
                                     this.pane_resizing = Some((ev.position.x, this.state.pane_width));
@@ -575,6 +592,8 @@ impl Render for Workspace {
             .children(self.render_jobs(&t, cx))
             .children(self.render_conflict(&t, cx))
             .children(self.render_props(&t, cx))
-            .children(self.render_menu(&t, cx))
+            .children(self.render_batch_rename(&t, cx))
+            .children(self.render_appearance(cx))
+            .children(self.render_menu(&t, window, cx))
     }
 }

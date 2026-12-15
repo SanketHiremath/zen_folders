@@ -1,3 +1,4 @@
+use crate::i18n::{tr, trf};
 use compact_str::CompactString;
 use std::fs::Metadata;
 use std::os::macos::fs::MetadataExt;
@@ -113,16 +114,16 @@ impl Entry {
     /// Windows-Explorer style "Type" column text.
     pub fn type_label(&self) -> String {
         match self.kind {
-            EntryKind::Dir => "File folder".into(),
-            EntryKind::Package if self.ext == "app" => "Application".into(),
-            EntryKind::Package => format!("{} Package", self.ext.to_ascii_uppercase()),
+            EntryKind::Dir => tr("File folder").into(),
+            EntryKind::Package if self.ext == "app" => tr("Application").into(),
+            EntryKind::Package => trf("{0} Package", &[&self.ext.to_ascii_uppercase()]),
             EntryKind::File => known_type(&self.ext)
                 .map(str::to_owned)
                 .unwrap_or_else(|| {
                     if self.ext.is_empty() {
-                        "File".into()
+                        tr("File").into()
                     } else {
-                        format!("{} File", self.ext.to_ascii_uppercase())
+                        trf("{0} File", &[&self.ext.to_ascii_uppercase()])
                     }
                 }),
         }
@@ -150,37 +151,37 @@ impl Entry {
 
 fn known_type(ext: &str) -> Option<&'static str> {
     Some(match ext {
-        "txt" => "Text Document",
-        "md" => "Markdown Document",
-        "pdf" => "PDF Document",
-        "jpg" | "jpeg" => "JPEG Image",
-        "png" => "PNG Image",
-        "gif" => "GIF Image",
-        "heic" => "HEIC Image",
-        "svg" => "SVG Image",
-        "webp" => "WebP Image",
-        "mp3" => "MP3 Audio",
-        "wav" => "WAV Audio",
-        "m4a" => "M4A Audio",
-        "mp4" => "MP4 Video",
-        "mov" => "QuickTime Movie",
-        "mkv" => "MKV Video",
-        "zip" => "Compressed (zipped) Folder",
-        "dmg" => "Disk Image",
-        "iso" => "Disc Image",
-        "doc" | "docx" => "Word Document",
-        "xls" | "xlsx" => "Excel Worksheet",
-        "ppt" | "pptx" => "PowerPoint Presentation",
-        "csv" => "CSV File",
-        "json" => "JSON File",
-        "html" | "htm" => "HTML Document",
-        "rs" => "Rust Source File",
-        "c" => "C Source File",
-        "h" => "C Header File",
-        "py" => "Python File",
-        "js" => "JavaScript File",
-        "ts" => "TypeScript File",
-        "sh" => "Shell Script",
+        "txt" => tr("Text Document"),
+        "md" => tr("Markdown Document"),
+        "pdf" => tr("PDF Document"),
+        "jpg" | "jpeg" => tr("JPEG Image"),
+        "png" => tr("PNG Image"),
+        "gif" => tr("GIF Image"),
+        "heic" => tr("HEIC Image"),
+        "svg" => tr("SVG Image"),
+        "webp" => tr("WebP Image"),
+        "mp3" => tr("MP3 Audio"),
+        "wav" => tr("WAV Audio"),
+        "m4a" => tr("M4A Audio"),
+        "mp4" => tr("MP4 Video"),
+        "mov" => tr("QuickTime Movie"),
+        "mkv" => tr("MKV Video"),
+        "zip" => tr("Compressed (zipped) Folder"),
+        "dmg" => tr("Disk Image"),
+        "iso" => tr("Disc Image"),
+        "doc" | "docx" => tr("Word Document"),
+        "xls" | "xlsx" => tr("Excel Worksheet"),
+        "ppt" | "pptx" => tr("PowerPoint Presentation"),
+        "csv" => tr("CSV File"),
+        "json" => tr("JSON File"),
+        "html" | "htm" => tr("HTML Document"),
+        "rs" => tr("Rust Source File"),
+        "c" => tr("C Source File"),
+        "h" => tr("C Header File"),
+        "py" => tr("Python File"),
+        "js" => tr("JavaScript File"),
+        "ts" => tr("TypeScript File"),
+        "sh" => tr("Shell Script"),
         _ => return None,
     })
 }

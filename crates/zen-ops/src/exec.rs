@@ -3,6 +3,7 @@ use crate::{
     OpsEvent, Progress, Summary, UndoRecord,
 };
 use crossbeam_channel::{RecvTimeoutError, Sender};
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
@@ -126,6 +127,13 @@ pub(crate) fn run(id: JobId, job: &Job, ctl: &Control, events: &Sender<OpsEvent>
         JobKind::Trash => trash_all(&mut ctx, job, &mut summary),
         JobKind::DeletePermanently => delete_all(&mut ctx, job, &mut summary),
         JobKind::Rename { new_name } => single(&mut summary, job, || rename(job, new_name)),
+        JobKind::RenameMany { names } => match rename_many(job, names) {
+            Ok(pairs) => {
+                summary.outputs = pairs.iter().map(|(_, to)| to.clone()).collect();
+                summary.undo = Some(UndoRecord::RenamedMany(pairs));
+            }
+            Err(e) => summary.failures.push((job.sources.first().cloned().unwrap_or_default(), e.to_string())),
+        },
         JobKind::NewFolder { name } => single(&mut summary, job, || create(job, name, true)),
         JobKind::NewFile { name } => single(&mut summary, job, || create(job, name, false)),
         JobKind::Compress { name } => compress(&mut ctx, job, name, &mut summary),
@@ -176,6 +184,60 @@ fn rename(job: &Job, new_name: &str) -> Result<(PathBuf, UndoRecord), OpsError> 
     }
     fs::rename(src, &dst)?;
     Ok((dst.clone(), UndoRecord::Renamed { from: src.clone(), to: dst }))
+}
+
+/// Returns the `(from, to)` pairs actually renamed.
+fn rename_many(job: &Job, names: &[String]) -> Result<Vec<(PathBuf, PathBuf)>, OpsError> {
+    if names.len() != job.sources.len() {
+        return Err(OpsError::InvalidName);
+    }
+    let mut pairs = Vec::new();
+    for (src, name) in job.sources.iter().zip(names) {
+        validate_name(name)?;
+        let dst = src.parent().ok_or(OpsError::InvalidName)?.join(name.trim());
+        if dst != *src {
+            pairs.push((src.clone(), dst));
+        }
+    }
+    rename_all(&pairs)?;
+    Ok(pairs)
+}
+
+/// Renames every `from` to its `to`, or nothing. Goes through temporary names so that items can
+/// swap names and change only letter case.
+pub(crate) fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), OpsError> {
+    let lower = |p: &Path| p.to_string_lossy().to_lowercase();
+    let sources: HashSet<String> = pairs.iter().map(|(from, _)| lower(from)).collect();
+    let mut targets = HashSet::new();
+    for (from, to) in pairs {
+        let name = || to.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        // A folder and something inside it can't both be renamed in one pass.
+        if pairs.iter().any(|(other, _)| other != from && from.starts_with(other)) {
+            return Err(OpsError::InvalidName);
+        }
+        let occupied = fs::symlink_metadata(to).is_ok() && !same_file(from, to) && !sources.contains(&lower(to));
+        if occupied || !targets.insert(lower(to)) {
+            return Err(OpsError::Exists(name()));
+        }
+    }
+    let temps: Vec<PathBuf> = pairs
+        .iter()
+        .enumerate()
+        .map(|(i, (from, _))| from.with_file_name(format!(".zen-rename-{}-{i}", std::process::id())))
+        .collect();
+    let mut done: Vec<(&Path, &Path)> = Vec::new();
+    let first = pairs.iter().zip(&temps).map(|((from, _), tmp)| (from.as_path(), tmp.as_path()));
+    let second = pairs.iter().zip(&temps).map(|((_, to), tmp)| (tmp.as_path(), to.as_path()));
+    for (a, b) in first.chain(second) {
+        if let Err(e) = fs::rename(a, b) {
+            for (a, b) in done.into_iter().rev() {
+                let _ = fs::rename(b, a);
+            }
+            return Err(e.into());
+        }
+        done.push((a, b));
+    }
+    Ok(())
 }
 
 fn create(job: &Job, name: &str, dir: bool) -> Result<(PathBuf, UndoRecord), OpsError> {

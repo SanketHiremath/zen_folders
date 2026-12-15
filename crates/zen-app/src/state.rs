@@ -80,6 +80,8 @@ pub struct AppState {
     pub splits: Vec<SplitState>,
     /// Navigation pane width (px).
     pub sidebar_width: f32,
+    pub appearance: crate::appearance::Appearance,
+    pub language: crate::appearance::LanguageChoice,
 }
 
 impl Default for AppState {
@@ -107,6 +109,8 @@ impl Default for AppState {
             split: None,
             splits: Vec::new(),
             sidebar_width: crate::workspace::SIDEBAR_W,
+            appearance: Default::default(),
+            language: Default::default(),
         }
     }
 }

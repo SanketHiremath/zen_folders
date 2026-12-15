@@ -1,3 +1,4 @@
+use zen_core::i18n::{tr, trf};
 use std::time::SystemTime;
 use zen_core::format;
 
@@ -89,44 +90,44 @@ fn push(rows: &mut Vec<(String, String)>, label: &str, v: Option<String>) {
 /// Builds the Details pane sections from filesystem facts plus Spotlight attributes.
 pub fn details_sections(fs: &FsInfo, raw: &[(String, MetaValue)]) -> Vec<MetaSection> {
     let mut general = Vec::new();
-    push(&mut general, "Type", (!fs.kind.is_empty()).then(|| fs.kind.clone()));
-    push(&mut general, "Size", fs.size.map(|b| format!("{} ({} bytes)", format::size_human(b), format::group_thousands(b))));
-    push(&mut general, "Location", (!fs.location.is_empty()).then(|| fs.location.clone()));
-    push(&mut general, "Created", fs.created.map(|t| format::date(Some(t))));
-    push(&mut general, "Modified", fs.modified.map(|t| format::date(Some(t))));
-    push(&mut general, "Last opened", date(raw, "kMDItemLastUsedDate").map(|t| format::date(Some(t))));
+    push(&mut general, tr("Type"), (!fs.kind.is_empty()).then(|| fs.kind.clone()));
+    push(&mut general, tr("Size"), fs.size.map(|b| trf("{0} ({1} bytes)", &[&format::size_human(b), &format::group_thousands(b)])));
+    push(&mut general, tr("Location"), (!fs.location.is_empty()).then(|| fs.location.clone()));
+    push(&mut general, tr("Created"), fs.created.map(|t| format::date(Some(t))));
+    push(&mut general, tr("Modified"), fs.modified.map(|t| format::date(Some(t))));
+    push(&mut general, tr("Last opened"), date(raw, "kMDItemLastUsedDate").map(|t| format::date(Some(t))));
 
     let mut media = Vec::new();
     let dims = match (num(raw, "kMDItemPixelWidth"), num(raw, "kMDItemPixelHeight")) {
         (Some(w), Some(h)) => Some((w as u32, h as u32)),
         _ => fs.pixel_size,
     };
-    push(&mut media, "Dimensions", dims.map(|(w, h)| format!("{w} × {h}")));
-    push(&mut media, "Color space", text(raw, "kMDItemColorSpace"));
+    push(&mut media, tr("Dimensions"), dims.map(|(w, h)| format!("{w} × {h}")));
+    push(&mut media, tr("Color space"), text(raw, "kMDItemColorSpace"));
     let camera = match (text(raw, "kMDItemAcquisitionMake"), text(raw, "kMDItemAcquisitionModel")) {
         (Some(make), Some(model)) if model.starts_with(&make) => Some(model),
         (Some(make), Some(model)) => Some(format!("{make} {model}")),
         (a, b) => a.or(b),
     };
-    push(&mut media, "Camera", camera);
-    push(&mut media, "Lens", text(raw, "kMDItemLensModel"));
-    push(&mut media, "Aperture", num(raw, "kMDItemFNumber").map(|f| format!("f/{}", trim_num(f))));
-    push(&mut media, "Exposure", num(raw, "kMDItemExposureTimeSeconds").map(exposure));
-    push(&mut media, "ISO", num(raw, "kMDItemISOSpeed").map(trim_num));
-    push(&mut media, "Duration", num(raw, "kMDItemDurationSeconds").map(duration));
-    push(&mut media, "Codecs", text(raw, "kMDItemCodecs"));
-    push(&mut media, "Bitrate", num(raw, "kMDItemTotalBitRate").map(|b| format!("{} kbps", (b / 1000.0).round() as u64)));
-    push(&mut media, "Sample rate", num(raw, "kMDItemAudioSampleRate").map(|r| format!("{} kHz", trim_num(r / 1000.0))));
+    push(&mut media, tr("Camera"), camera);
+    push(&mut media, tr("Lens"), text(raw, "kMDItemLensModel"));
+    push(&mut media, tr("Aperture"), num(raw, "kMDItemFNumber").map(|f| format!("f/{}", trim_num(f))));
+    push(&mut media, tr("Exposure"), num(raw, "kMDItemExposureTimeSeconds").map(exposure));
+    push(&mut media, tr("ISO"), num(raw, "kMDItemISOSpeed").map(trim_num));
+    push(&mut media, tr("Duration"), num(raw, "kMDItemDurationSeconds").map(duration));
+    push(&mut media, tr("Codecs"), text(raw, "kMDItemCodecs"));
+    push(&mut media, tr("Bitrate"), num(raw, "kMDItemTotalBitRate").map(|b| format!("{} kbps", (b / 1000.0).round() as u64)));
+    push(&mut media, tr("Sample rate"), num(raw, "kMDItemAudioSampleRate").map(|r| format!("{} kHz", trim_num(r / 1000.0))));
 
     let mut doc = Vec::new();
-    push(&mut doc, "Pages", num(raw, "kMDItemNumberOfPages").map(trim_num));
-    push(&mut doc, "Title", text(raw, "kMDItemTitle"));
-    push(&mut doc, "Authors", text(raw, "kMDItemAuthors"));
+    push(&mut doc, tr("Pages"), num(raw, "kMDItemNumberOfPages").map(trim_num));
+    push(&mut doc, tr("Title"), text(raw, "kMDItemTitle"));
+    push(&mut doc, tr("Authors"), text(raw, "kMDItemAuthors"));
 
     let mut origin = Vec::new();
-    push(&mut origin, "Where from", text(raw, "kMDItemWhereFroms"));
+    push(&mut origin, tr("Where from"), text(raw, "kMDItemWhereFroms"));
 
-    [("General", general), ("Media", media), ("Document", doc), ("Origin", origin)]
+    [(tr("General"), general), (tr("Media"), media), (tr("Document"), doc), (tr("Origin"), origin)]
         .into_iter()
         .filter(|(_, rows)| !rows.is_empty())
         .map(|(title, rows)| MetaSection { title, rows })

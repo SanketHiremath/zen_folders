@@ -31,6 +31,26 @@ pub enum MacError {
     Launch(#[from] std::io::Error),
 }
 
+/// Forces the app's native UI light (`Some(false)`) or dark (`Some(true)`), or follows the
+/// system (`None`). Does nothing off the main thread.
+pub fn set_appearance(dark: Option<bool>) {
+    let Some(mtm) = objc2::MainThreadMarker::new() else { return };
+    autoreleasepool(|_| {
+        // SAFETY: the appearance names are immutable AppKit constants.
+        let appearance = dark.and_then(|d| unsafe {
+            objc2_app_kit::NSAppearance::appearanceNamed(if d { objc2_app_kit::NSAppearanceNameDarkAqua } else { objc2_app_kit::NSAppearanceNameAqua })
+        });
+        objc2_app_kit::NSApplication::sharedApplication(mtm).setAppearance(appearance.as_deref());
+    });
+}
+
+/// The user's first choice in System Settings › Language & Region, e.g. `zh-Hans-CN`.
+pub fn preferred_language() -> String {
+    autoreleasepool(|_| {
+        objc2_foundation::NSLocale::preferredLanguages().firstObject().map(|s| s.to_string()).unwrap_or_default()
+    })
+}
+
 fn file_url(p: &Path) -> Result<Retained<NSURL>, MacError> {
     let s = p.to_str().ok_or_else(|| MacError::BadPath(p.into()))?;
     Ok(NSURL::fileURLWithPath(&NSString::from_str(s)))

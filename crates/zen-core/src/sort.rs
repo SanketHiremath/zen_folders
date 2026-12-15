@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::{Entry, EntryKind};
 use chrono::{DateTime, Datelike, Local};
 use serde::{Deserialize, Serialize};
@@ -91,42 +92,42 @@ fn size_group(e: &Entry) -> (u8, String) {
     const MB: u64 = KB * 1024;
     const GB: u64 = MB * 1024;
     if e.kind == EntryKind::Dir {
-        return (0, "Folders".into());
+        return (0, tr("Folders").into());
     }
     let (rank, label) = match e.size {
-        0 => (1, "Empty (0 KB)"),
-        s if s < 16 * KB => (2, "Tiny (0 - 16 KB)"),
-        s if s < MB => (3, "Small (16 KB - 1 MB)"),
-        s if s < 128 * MB => (4, "Medium (1 - 128 MB)"),
-        s if s < GB => (5, "Large (128 MB - 1 GB)"),
-        s if s < 4 * GB => (6, "Huge (1 - 4 GB)"),
-        _ => (7, "Gigantic (> 4 GB)"),
+        0 => (1, tr("Empty (0 KB)")),
+        s if s < 16 * KB => (2, tr("Tiny (0 - 16 KB)")),
+        s if s < MB => (3, tr("Small (16 KB - 1 MB)")),
+        s if s < 128 * MB => (4, tr("Medium (1 - 128 MB)")),
+        s if s < GB => (5, tr("Large (128 MB - 1 GB)")),
+        s if s < 4 * GB => (6, tr("Huge (1 - 4 GB)")),
+        _ => (7, tr("Gigantic (> 4 GB)")),
     };
     (rank, label.into())
 }
 
 fn date_group(modified: Option<SystemTime>, now: SystemTime) -> (u8, String) {
-    let Some(m) = modified else { return (9, "Unknown".into()) };
+    let Some(m) = modified else { return (9, tr("Unknown").into()) };
     let m: DateTime<Local> = m.into();
     let n: DateTime<Local> = now.into();
     let days = (n.date_naive() - m.date_naive()).num_days();
     let weekday = n.weekday().num_days_from_monday() as i64;
     let (rank, label) = if days < 0 {
-        (0, "In the future")
+        (0, tr("In the future"))
     } else if days == 0 {
-        (1, "Today")
+        (1, tr("Today"))
     } else if days == 1 {
-        (2, "Yesterday")
+        (2, tr("Yesterday"))
     } else if days <= weekday {
-        (3, "Earlier this week")
+        (3, tr("Earlier this week"))
     } else if days <= weekday + 7 {
-        (4, "Last week")
+        (4, tr("Last week"))
     } else if m.year() == n.year() && m.month() == n.month() {
-        (5, "Earlier this month")
+        (5, tr("Earlier this month"))
     } else if m.year() == n.year() {
-        (6, "Earlier this year")
+        (6, tr("Earlier this year"))
     } else {
-        (7, "A long time ago")
+        (7, tr("A long time ago"))
     };
     (rank, label.into())
 }

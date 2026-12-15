@@ -268,3 +268,35 @@ fn restore_moves_to_targets() {
     assert!(target.exists() && !a.join("trashed.txt").exists());
     assert_eq!(s.undo, Some(UndoRecord::Untrashed(vec![target])));
 }
+
+fn rename_many(sources: &[&Path], names: &[&str]) -> Summary {
+    let kind = JobKind::RenameMany { names: names.iter().map(|n| n.to_string()).collect() };
+    run_blocking(job(kind, sources, None, ConflictPolicy::Ask)).0
+}
+
+#[test]
+fn rename_many_can_swap_names_and_undo_in_one_step() {
+    let (_t, a, _b) = setup();
+    fs::write(a.join("1.txt"), b"one").unwrap();
+    fs::write(a.join("2.txt"), b"two").unwrap();
+    let s = rename_many(&[&a.join("1.txt"), &a.join("2.txt")], &["2.txt", "1.txt"]);
+    assert!(s.failures.is_empty(), "{:?}", s.failures);
+    assert_eq!(fs::read(a.join("1.txt")).unwrap(), b"two");
+    let inverse = reverse(&s.undo.unwrap()).unwrap();
+    assert_eq!(fs::read(a.join("1.txt")).unwrap(), b"one");
+    reverse(&inverse).unwrap();
+    assert_eq!(fs::read(a.join("1.txt")).unwrap(), b"two");
+}
+
+#[test]
+fn rename_many_changes_nothing_if_any_name_is_taken() {
+    let (_t, a, _b) = setup();
+    for n in ["1.txt", "2.txt", "keep.txt"] {
+        fs::write(a.join(n), n).unwrap();
+    }
+    let s = rename_many(&[&a.join("1.txt"), &a.join("2.txt")], &["new.txt", "keep.txt"]);
+    assert_eq!(s.failures.len(), 1);
+    assert!(s.undo.is_none());
+    assert!(a.join("1.txt").exists() && a.join("2.txt").exists() && !a.join("new.txt").exists());
+    assert_eq!(fs::read(a.join("keep.txt")).unwrap(), b"keep.txt");
+}

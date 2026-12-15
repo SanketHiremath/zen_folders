@@ -1,5 +1,7 @@
 //! Window chrome: tab strip, navigation row, command bar, navigation pane, status bar.
 
+use crate::fit_text::fit_text;
+use zen_core::i18n::{tr, trf, trn};
 use crate::actions::*;
 use crate::assets::icon;
 use crate::folder_view::{capacity_bar, is_this_mac, is_trash, this_mac, trash, FolderView};
@@ -69,6 +71,15 @@ fn below(ev: &ClickEvent) -> Point<Pixels> {
 }
 
 impl Workspace {
+    /// A click on a place: navigates, or opens a background tab when asked to.
+    fn follow(&mut self, path: PathBuf, new_tab: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if new_tab {
+            self.open_in_new_tab(path, window, cx);
+        } else {
+            self.navigate(path, window, cx);
+        }
+    }
+
     pub fn render_tab_strip(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("tab-strip")
@@ -97,6 +108,14 @@ impl Workspace {
                     .on_click(cx.listener(|this, _, window, cx| this.dispatch_new_tab(window, cx))),
             )
             .child(div().flex_1())
+            .child(
+                icon_button("open-settings", "settings", true, t)
+                    .debug_selector(|| "open-settings".into())
+                    .flex_none()
+                    .mb_0p5()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(|this, _, window, cx| this.open_appearance(window, cx))),
+            )
     }
 
     /// Tabs, with each split pair drawn as one grouped pill (Chrome-style).
@@ -184,14 +203,14 @@ impl Workspace {
                 this.activate_tab(ix, window, cx);
                 let mut items = Vec::new();
                 if this.pair_of(ix).is_some() {
-                    items.push(MenuItem::new("Separate views", |ws, w, cx| ws.unsplit(w, cx)).key("⌘\\"));
+                    items.push(MenuItem::new(tr("Separate views"), |ws, w, cx| ws.unsplit(w, cx)).key("⌘\\"));
                 } else {
-                    items.push(MenuItem::new("Open in split view", move |ws, w, cx| {
+                    items.push(MenuItem::new(tr("Open in split view"), move |ws, w, cx| {
                         ws.toggle_split_for_active(w, cx);
                     }).key("⌘\\"));
                 }
                 items.push(MenuItem::separator());
-                items.push(MenuItem::new("Close tab", move |ws, w, cx| {
+                items.push(MenuItem::new(tr("Close tab"), move |ws, w, cx| {
                     let a = ws.active;
                     ws.close_tab_at(a, w, cx);
                 }).key("⌘W"));
@@ -207,7 +226,7 @@ impl Workspace {
                     .flex_none()
                     .text_color(if focused { t.accent } else { t.text_faint }),
             )
-            .child(div().flex_1().min_w_0().truncate().child(title))
+            .child(div().flex_1().min_w_0().overflow_hidden().child(fit_text(title)))
             .child(
                 div()
                     .id(("tab-close", ix))
@@ -294,21 +313,30 @@ impl Workspace {
             .text_sm()
             .text_color(t.text);
         if self.editing_address {
-            return base.child(self.address.clone()).into_any_element();
+            return base
+                .on_mouse_down(MouseButton::Right, cx.listener(|this, ev: &MouseDownEvent, window, cx| {
+                    // Read now, so the menu still works if the field loses focus.
+                    let text = this.address.read(cx).selection_or_all();
+                    let enabled = !text.is_empty();
+                    let copy = MenuItem::new(tr("Copy address"), move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone())));
+                    this.open_menu(ev.position, vec![copy.enabled(enabled)], window, cx);
+                }))
+                .child(self.address.clone())
+                .into_any_element();
         }
         if self.view(cx).read(cx).is_searching() {
             let cur = self.current_path();
-            let place = if is_this_mac(&cur) { "This Mac".to_string() } else { self.path_label(&cur) };
+            let place = if is_this_mac(&cur) { tr("This Mac").to_string() } else { self.path_label(&cur) };
             return base
                 .child(svg().path(icon("search")).size(px(14.)).mr_2().text_color(t.text_muted))
-                .child(div().child(format!("Search results in {place}")))
+                .child(div().child(trf("Search results in {0}", &[&place])))
                 .into_any_element();
         }
         let cur = self.current_path();
         if is_trash(&cur) {
-            return base.child(svg().path(icon("trash")).size(px(14.)).mr_2().text_color(t.text_muted)).child("Trash").into_any_element();
+            return base.child(svg().path(icon("trash")).size(px(14.)).mr_2().text_color(t.text_muted)).child(tr("Trash")).into_any_element();
         }
-        let mut crumbs: Vec<(String, PathBuf)> = vec![("This Mac".into(), this_mac())];
+        let mut crumbs: Vec<(String, PathBuf)> = vec![(tr("This Mac").into(), this_mac())];
         if !is_this_mac(&cur) {
             let root = self.root_name();
             let mut segs = zen_core::paths::breadcrumbs(&cur, &root);
@@ -324,8 +352,8 @@ impl Workspace {
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
                 let text = copy_text.clone();
                 let items = vec![
-                    MenuItem::new("Copy address", move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()))).enabled(!copy_text.is_empty()),
-                    MenuItem::new("Edit address", |ws, w, cx| ws.begin_address_edit(w, cx)),
+                    MenuItem::new(tr("Copy address"), move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()))).enabled(!copy_text.is_empty()),
+                    MenuItem::new(tr("Edit address"), |ws, w, cx| ws.begin_address_edit(w, cx)),
                 ];
                 this.open_menu(ev.position, items, window, cx);
             }))
@@ -346,9 +374,13 @@ impl Workspace {
                             .hover(|s| s.bg(t.hover))
                             .cursor_pointer()
                             .when(i == last, |d| d.font_weight(FontWeight::MEDIUM))
-                            .on_click(cx.listener(move |this, _, window, cx| {
+                            .on_mouse_down(MouseButton::Middle, cx.listener({
+                                let p = path.clone();
+                                move |this, _, window, cx| this.follow(p.clone(), true, window, cx)
+                            }))
+                            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                                 cx.stop_propagation();
-                                this.navigate(p1.clone(), window, cx);
+                                this.follow(p1.clone(), ev.modifiers().platform, window, cx);
                             }))
                             .child(label),
                     )
@@ -389,7 +421,6 @@ impl Workspace {
         let view = self.view(cx);
         let v = view.read(cx);
         let has_sel = !v.selection.is_empty();
-        let single = v.selection.len() == 1;
         let can = self.can_paste();
         if v.is_trash_view() {
             let any = v.visible_count() > 0;
@@ -402,13 +433,13 @@ impl Workspace {
                 .bg(t.toolbar)
                 .border_b_1()
                 .border_color(t.border)
-                .child(text_button("trash-restore", "back", "Restore", false, has_sel, t).on_click(cx.listener(|this, _, w, cx| this.restore_from_trash(false, w, cx))))
-                .child(text_button("trash-restore-all", "refresh", "Restore all", false, any, t).on_click(cx.listener(|this, _, w, cx| this.restore_from_trash(true, w, cx))))
+                .child(text_button("trash-restore", "back", tr("Restore"), false, has_sel, t).on_click(cx.listener(|this, _, w, cx| this.restore_from_trash(false, w, cx))))
+                .child(text_button("trash-restore-all", "refresh", tr("Restore all"), false, any, t).on_click(cx.listener(|this, _, w, cx| this.restore_from_trash(true, w, cx))))
                 .child(vsep(t))
-                .child(text_button("trash-delete", "close", "Delete permanently", false, has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(DeletePermanently), cx))))
-                .child(text_button("trash-empty", "trash", "Empty Trash", false, any, t).on_click(cx.listener(|this, _, w, cx| this.empty_trash(w, cx))))
+                .child(text_button("trash-delete", "close", tr("Delete permanently"), false, has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(DeletePermanently), cx))))
+                .child(text_button("trash-empty", "trash", tr("Empty Trash"), false, any, t).on_click(cx.listener(|this, _, w, cx| this.empty_trash(w, cx))))
                 .child(div().flex_1())
-                .child(text_button("cmd-view", "view", "View", true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+                .child(text_button("cmd-view", "view", tr("View"), true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
                     let items = this.view_menu(cx);
                     this.open_menu(below(ev), items, window, cx);
                 })))
@@ -423,7 +454,7 @@ impl Workspace {
             .bg(t.toolbar)
             .border_b_1()
             .border_color(t.border)
-            .child(text_button("cmd-new", "plus", "New", true, can, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+            .child(text_button("cmd-new", "plus", tr("New"), true, can, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
                 let items = this.new_menu();
                 this.open_menu(below(ev), items, window, cx);
             })))
@@ -431,15 +462,15 @@ impl Workspace {
             .child(icon_button("cmd-cut", "cut", has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Cut), cx))))
             .child(icon_button("cmd-copy", "copy", has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Copy), cx))))
             .child(icon_button("cmd-paste", "paste", can, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Paste), cx))))
-            .child(icon_button("cmd-rename", "rename", single, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Rename), cx))))
+            .child(icon_button("cmd-rename", "rename", has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Rename), cx))))
             .child(icon_button("cmd-delete", "trash", has_sel, t).on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(Trash), cx))))
             .child(icon_button("cmd-share", "share", self.can_share(cx), t).on_click(cx.listener(|this, ev: &ClickEvent, _, cx| this.share_at(below(ev), cx))))
             .child(vsep(t))
-            .child(text_button("cmd-sort", "sort", "Sort", true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+            .child(text_button("cmd-sort", "sort", tr("Sort"), true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
                 let items = this.sort_menu(cx);
                 this.open_menu(below(ev), items, window, cx);
             })))
-            .child(text_button("cmd-view", "view", "View", true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
+            .child(text_button("cmd-view", "view", tr("View"), true, true, t).on_click(cx.listener(|this, ev: &ClickEvent, window, cx| {
                 let items = this.view_menu(cx);
                 this.open_menu(below(ev), items, window, cx);
             })))
@@ -473,9 +504,13 @@ impl Workspace {
                 .when(active, |d| d.bg(t.selection))
                 .when(!active, |d| d.hover(|s| s.bg(t.hover)))
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, window, cx| this.navigate(p.clone(), window, cx)))
+                .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| this.follow(p.clone(), ev.modifiers().platform, window, cx)))
+                .on_mouse_down(MouseButton::Middle, cx.listener({
+                    let p = path.clone();
+                    move |this, _, window, cx| this.follow(p.clone(), true, window, cx)
+                }))
                 .child(svg().path(icon(icon_name)).size(px(15.)).flex_none().text_color(if active { t.accent } else { t.text_muted }))
-                .child(div().flex_1().min_w_0().truncate().child(label))
+                .child(div().flex_1().min_w_0().overflow_hidden().child(fit_text(label)))
         };
 
         let pins = self.state.pins.iter().enumerate().map(|(i, p)| {
@@ -486,11 +521,11 @@ impl Workspace {
                     let p3 = p2.clone();
                     let p4 = p2.clone();
                     let items = vec![
-                        MenuItem::new("Open in new tab", move |ws, w, cx| {
+                        MenuItem::new(tr("Open in new tab"), move |ws, w, cx| {
                             w.dispatch_action(Box::new(NewTab), cx);
                             ws.navigate(p3.clone(), w, cx);
                         }),
-                        MenuItem::new("Unpin from Quick access", move |ws, _, cx| ws.toggle_pin(p4.clone(), cx)),
+                        MenuItem::new(tr("Unpin from Quick access"), move |ws, _, cx| ws.toggle_pin(p4.clone(), cx)),
                     ];
                     this.open_menu(ev.position, items, window, cx);
                     cx.stop_propagation();
@@ -522,7 +557,11 @@ impl Workspace {
                 .when(active, |d| d.bg(t.selection))
                 .when(!active, |d| d.hover(|s| s.bg(t.hover)))
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, window, cx| this.navigate(mp.clone(), window, cx)))
+                .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| this.follow(mp.clone(), ev.modifiers().platform, window, cx)))
+                .on_mouse_down(MouseButton::Middle, cx.listener({
+                    let p = v.mount_point.clone();
+                    move |this, _, window, cx| this.follow(p.clone(), true, window, cx)
+                }))
                 .drag_over::<crate::folder_view::DraggedFiles>({ let c = t.selection; move |s, _, _, _| s.bg(c) })
                 .on_drop(cx.listener({
                     let dest = v.mount_point.clone();
@@ -539,7 +578,7 @@ impl Workspace {
                         .text_sm()
                         .text_color(t.text)
                         .child(svg().path(icon(if v.is_external() { "usb" } else { "drive" })).size(px(15.)).flex_none().text_color(if active { t.accent } else { t.text_muted }))
-                        .child(div().flex_1().min_w_0().truncate().child(v.name.clone()))
+                        .child(div().flex_1().min_w_0().overflow_hidden().child(fit_text(v.name.clone())))
                         .when(ejectable, |d| {
                             d.child(
                                 div()
@@ -559,11 +598,7 @@ impl Workspace {
                         }),
                 )
                 .child(div().pl(px(23.)).child(capacity_bar(v.used_fraction(), t)))
-                .child(div().pl(px(23.)).text_xs().text_color(t.text_faint).child(format!(
-                    "{} free of {}",
-                    format::size_human(v.free),
-                    format::size_human(v.total)
-                )))
+                .child(div().pl(px(23.)).text_xs().text_color(t.text_faint).child(trf("{0} free of {1}", &[&format::size_human(v.free), &format::size_human(v.total)])))
         });
 
         div()
@@ -576,31 +611,31 @@ impl Workspace {
             .border_r_1()
             .border_color(t.border)
             .pb_3()
-            .child(section("Quick access"))
+            .child(section(tr("Quick access")))
             .children(pins)
-            .child(section("This Mac"))
-            .child(item("this-mac".into(), "monitor", "This Mac".into(), this_mac(), is_this_mac(&cur)))
+            .child(section(tr("This Mac")))
+            .child(item("this-mac".into(), "monitor", tr("This Mac").into(), this_mac(), is_this_mac(&cur)))
             .children(vols)
             .child(item(
                 "trash".into(),
                 "trash",
                 match self.trash_count {
-                    Some(0) => "Trash (empty)".to_string(),
-                    Some(n) => format!("Trash ({n})"),
-                    None => "Trash".to_string(),
+                    Some(0) => tr("Trash (empty)").to_string(),
+                    Some(n) => trf("Trash ({0})", &[&n]),
+                    None => tr("Trash").to_string(),
                 },
                 trash(),
                 is_trash(&cur),
             ))
             .when(!self.cloud.is_empty(), |d| {
-                d.child(section("Cloud")).children(
+                d.child(section(tr("Cloud"))).children(
                     self.cloud
                         .iter()
                         .enumerate()
                         .map(|(i, (label, path))| item(ElementId::Name(format!("cloud-{i}").into()), "cloud", label.clone(), path.clone(), cur == *path)),
                 )
             })
-            .child(section("Tags"))
+            .child(section(tr("Tags")))
             .children(self.favorite_tags.iter().enumerate().map(|(i, name)| {
                 let color = zen_core::tags::color_of(name, &self.tag_labels).rgb();
                 let n2 = name.clone();
@@ -622,7 +657,7 @@ impl Workspace {
                         Some(c) => div().size(px(10.)).rounded_full().bg(gpui::rgb(c)),
                         None => div().size(px(10.)).rounded_full().border_1().border_color(t.text_faint),
                     })
-                    .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                    .child(div().flex_1().min_w_0().overflow_hidden().child(fit_text(name.clone())))
             }))
     }
 
@@ -641,7 +676,7 @@ impl Workspace {
             .iter()
             .filter(|vol| v.path.starts_with(&vol.mount_point))
             .max_by_key(|vol| vol.mount_point.as_os_str().len())
-            .map(|vol| format!("{} free", format::size_human(vol.free)));
+            .map(|vol| trf("{0} free", &[&format::size_human(vol.free)]));
         div()
             .h(px(26.))
             .px_3()
@@ -655,12 +690,12 @@ impl Workspace {
             .text_color(t.text_muted)
             .child(match v.search_status() {
                 Some(s) => s,
-                None => format!("{} item{}", format::group_thousands(count as u64), if count == 1 { "" } else { "s" }),
+                None => trn(count as u64, "{0} item", "{0} items"),
             })
             .when(sel > 0, |d| {
                 d.child(format!(
-                    "{sel} item{} selected{}",
-                    if sel == 1 { "" } else { "s" },
+                    "{}{}",
+                    trn(sel as u64, "{0} item selected", "{0} items selected"),
                     if bytes > 0 { format!("  {}", format::size_human(bytes)) } else { String::new() }
                 ))
             })

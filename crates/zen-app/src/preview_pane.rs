@@ -1,5 +1,7 @@
 //! Right-hand Preview / Details pane (Windows Alt+P / Alt+Shift+P equivalents).
 
+use crate::fit_text::fit_text;
+use zen_core::i18n::{tr, trf, trn};
 use crate::icons::{self, IconKey};
 use crate::state::RightPane;
 use crate::theme::{theme, Theme};
@@ -208,11 +210,14 @@ impl PreviewPane {
 }
 
 fn cache_mode(mode: RightPane, dark: bool) -> u8 {
-    match (mode, dark) {
-        (RightPane::Details, _) => 2,
-        (_, true) => 1,
-        _ => 0,
-    }
+    // Cached text is in one language; keep each language's separately.
+    let language = zen_core::i18n::language() as u8 * 16;
+    language
+        + match (mode, dark) {
+            (RightPane::Details, _) => 2,
+            (_, true) => 1,
+            _ => 0,
+        }
 }
 
 fn footer(path: &Path, e: &Entry) -> FileFooter {
@@ -301,7 +306,7 @@ fn matches_block(matches: &[(u64, String)], term: Option<&str>, t: &Theme) -> im
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child("Matches"))
+        .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child(tr("Matches")))
         .children(matches.iter().map(|(line, text)| {
             let mut hl = Vec::new();
             if !term_lc.is_empty() {
@@ -418,8 +423,8 @@ impl Render for PreviewPane {
         let spinner = self.loading_since.is_some_and(|s| s.elapsed() >= SPINNER_AFTER);
         let body: AnyElement = match self.content.clone() {
             Content::Empty => centered(div().text_sm().text_color(t.text_faint).child(match self.mode {
-                RightPane::Details => "Select an item to see its details",
-                _ => "Select a file to preview",
+                RightPane::Details => tr("Select an item to see its details"),
+                _ => tr("Select a file to preview"),
             }))
             .into_any_element(),
             Content::Multi { count, bytes, kind } => centered(
@@ -433,11 +438,11 @@ impl Render for PreviewPane {
                             .relative()
                             .size(px(96.))
                             .child(div().absolute().top(px(8.)).left(px(8.)).size(px(80.)).rounded_lg().border_1().border_color(t.border).bg(t.sidebar))
-                            .child(div().absolute().top_0().left_0().size(px(80.)).rounded_lg().border_1().border_color(t.border).bg(t.bg)),
+                            .child(div().absolute().top_0().left_0().size(px(80.)).rounded_lg().border_1().border_color(t.border).bg(t.base)),
                     )
                     .child(caption(
                         &t,
-                        format!("{count} items selected"),
+                        trn(count as u64, "{0} item selected", "{0} items selected"),
                         format!("{}{}", kind.map(|k| format!("{k} · ")).unwrap_or_default(), format::size_human(bytes)),
                     )),
             )
@@ -446,8 +451,8 @@ impl Render for PreviewPane {
                 let dir = self.target.items.first().map(|(p, _)| p.clone()).unwrap_or_default();
                 let sub = format!(
                     "{} · {}",
-                    items.map(|n| format!("{n} items")).unwrap_or_else(|| "Unreadable".into()),
-                    bytes.map(format::size_human).unwrap_or_else(|| "Calculating size…".into())
+                    items.map(|n| trn(n as u64, "{0} item", "{0} items")).unwrap_or_else(|| tr("Unreadable").into()),
+                    bytes.map(format::size_human).unwrap_or_else(|| tr("Calculating size…").into())
                 );
                 centered(div().flex().flex_col().items_center().gap_3().child(big_icon(&dir, 128., &t, cx)).child(caption(&t, name, sub)))
                     .into_any_element()
@@ -466,7 +471,7 @@ impl Render for PreviewPane {
                         .flex_col()
                         .items_center()
                         .gap_1()
-                        .when(truncated, |d| d.child(div().text_xs().text_color(t.text_faint).child(format!("Showing first {} lines", lines.len()))))
+                        .when(truncated, |d| d.child(div().text_xs().text_color(t.text_faint).child(trf("Showing first {0} lines", &[&lines.len()]))))
                         .child(file_caption(&t, &footer)),
                 )
                 .into_any_element(),
@@ -490,8 +495,8 @@ impl Render for PreviewPane {
                     .child(big_icon(&footer.path, 96., &t, cx))
                     .child(file_caption(&t, &footer))
                     .child(div().text_xs().text_color(t.text_faint).child(match reason {
-                        Some(r) => format!("Can't preview this file: {r}"),
-                        None => "No preview available".into(),
+                        Some(r) => trf("Can't preview this file: {0}", &[&r]),
+                        None => tr("No preview available").into(),
                     })),
             )
             .into_any_element(),
@@ -513,7 +518,7 @@ impl Render for PreviewPane {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).truncate().child(title))
+                                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(t.text).overflow_hidden().child(fit_text(title)))
                                 .child(div().text_xs().text_color(t.text_muted).child(kind)),
                         ),
                 )
@@ -546,7 +551,7 @@ impl Render for PreviewPane {
             .when(!matches.is_empty(), |d| d.child(matches_block(&matches, term.as_deref(), &t)))
             .child(div().flex_1().min_h_0().child(body))
             .when(spinner, |d| {
-                d.child(div().absolute().top(px(10.)).right(px(12.)).text_xs().text_color(t.text_faint).child("Loading…"))
+                d.child(div().absolute().top(px(10.)).right(px(12.)).text_xs().text_color(t.text_faint).child(tr("Loading…")))
             })
     }
 }

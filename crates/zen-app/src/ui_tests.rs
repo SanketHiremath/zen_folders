@@ -549,6 +549,10 @@ fn content_matches_reach_preview(cx: &mut TestAppContext) {
 // ---------------------------------------------------------------- milestone 4
 
 impl Ui {
+    fn ws_read<R>(&mut self, f: impl FnOnce(&Workspace) -> R) -> R {
+        let ws = self.ws.clone();
+        self.cx.update(|_, cx| f(ws.read(cx)))
+    }
     fn ws_do(&mut self, f: impl FnOnce(&mut Workspace, &mut gpui::Window, &mut gpui::Context<Workspace>)) {
         let ws = self.ws.clone();
         self.cx.update(|w, cx| ws.update(cx, |ws, cx| f(ws, w, cx)));
@@ -603,6 +607,115 @@ fn tag_menu_uses_system_language_names(cx: &mut TestAppContext) {
         assert!(labels.iter().any(|l| l == "🔵  蓝色"), "{labels:?}");
         assert!(!labels.iter().any(|l| l.ends_with("Blue")), "{labels:?}");
     });
+}
+
+#[gpui::test]
+fn cmd_double_click_and_middle_click_open_background_tabs(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    let root = ui.root.clone();
+    ui.cx.update(|w, _| w.refresh());
+    ui.cx.run_until_parked();
+    let cmd = gpui::Modifiers { platform: true, ..Default::default() };
+    click(&mut ui, 0, cmd, 1);
+    click(&mut ui, 0, cmd, 2);
+    assert_eq!(ui.tabs(), 2);
+    assert_eq!(ui.path(), root, "the current tab stays put");
+    assert_eq!(ui.selected(), vec!["Alpha"]);
+    ui.cx.simulate_mouse_down(row_pos(1), gpui::MouseButton::Middle, gpui::Modifiers::none());
+    ui.cx.run_until_parked();
+    assert_eq!(ui.tabs(), 3);
+    let paths: Vec<_> = ui.ws_read(|ws| ws.tabs.iter().map(|t| t.history.current().to_path_buf()).collect());
+    assert_eq!(paths, [root.clone(), root.join("Alpha"), root.join("Beta")]);
+}
+
+#[gpui::test]
+fn f2_on_several_items_renames_them_and_undo_restores_all(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.keys("end shift-up f2");
+    assert!(ui.ws_read(|ws| ws.batch.is_some()), "dialog opens");
+    ui.ws_do(|ws, window, cx| {
+        ws.set_batch_numbering(true, window, cx);
+        let base = ws.batch.as_ref().unwrap().base.clone();
+        base.update(cx, |i, cx| i.set_text("Doc", None, cx));
+    });
+    ui.keys("enter");
+    ui.wait(|ui| ui.exists("Doc 1.txt") && ui.exists("Doc 2.md"), "renamed");
+    assert!(!ui.exists("notes.txt") && !ui.exists("report.md"));
+    assert!(ui.ws_read(|ws| ws.batch.is_none()));
+    ui.wait(|ui| ui.selected() == vec!["Doc 1.txt", "Doc 2.md"], "results stay selected");
+    ui.keys("cmd-z");
+    ui.wait(|ui| ui.exists("notes.txt") && ui.exists("report.md"), "one undo restores both");
+}
+
+#[gpui::test]
+fn icon_view_shows_picture_thumbnails(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    let photo = ui.root.join("photo.png");
+    std::fs::write(&photo, include_bytes!("../assets/appicon/AppIcon-1024.png")).unwrap();
+    ui.wait(|ui| ui.visible() == 5, "picture listed");
+    ui.keys("cmd-1");
+    ui.wait(
+        |ui| {
+            ui.cx.update(|w, _| w.refresh());
+            ui.cx.run_until_parked();
+            let key = ui.view_read(|v| v.entry("photo.png").and_then(|e| crate::thumbs::Key::for_entry(v.item_path(&e.name), e)));
+            key.is_some_and(|k| ui.cx.update(|_, cx| crate::thumbs::thumbnail(k, cx)).is_some())
+        },
+        "thumbnail generated",
+    );
+    assert!(ui.view_read(|v| crate::thumbs::Key::for_entry(v.item_path("notes.txt"), v.entry("notes.txt").unwrap())).is_none());
+}
+
+#[gpui::test]
+fn right_click_while_editing_the_address_offers_copy(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.keys("cmd-l");
+    ui.cx.update(|w, _| w.refresh());
+    ui.cx.run_until_parked();
+    let p = gpui::point(gpui::px(400.), gpui::px(62.));
+    ui.cx.simulate_mouse_down(p, gpui::MouseButton::Right, gpui::Modifiers::none());
+    ui.cx.run_until_parked();
+    let labels: Vec<String> = ui.ws_read(|ws| ws.menu.as_ref().map(|m| m.items.iter().map(|i| i.label.to_string()).collect()).unwrap_or_default());
+    assert_eq!(labels, ["Copy address"]);
+    ui.ws_do(|ws, window, cx| ws.run_menu_item(0, window, cx));
+    let copied = ui.cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+    assert_eq!(copied, Some(ui.root.to_string_lossy().into_owned()));
+}
+
+#[gpui::test]
+fn appearance_choices_apply_at_once_and_are_remembered(cx: &mut TestAppContext) {
+    use crate::appearance::{Hue, ThemeChoice};
+    let mut ui = setup(cx);
+    ui.ws_do(|ws, window, cx| ws.open_appearance(window, cx));
+    assert!(ui.ws_read(|ws| ws.appearance_open));
+    ui.ws_do(|ws, window, cx| {
+        ws.change_appearance(window, cx, |a| {
+            a.theme = ThemeChoice::Dark;
+            a.accent = Hue::Purple;
+        })
+    });
+    let t = ui.cx.update(|_, cx| crate::theme::theme(cx));
+    assert!(t.dark);
+    assert_eq!(t.accent, gpui::Hsla::from(gpui::rgb(Hue::Purple.rgb(true))));
+    ui.keys("escape");
+    assert!(!ui.ws_read(|ws| ws.appearance_open), "escape closes the dialog");
+    let file = ui.root.join(".zen-state.json");
+    ui.wait(|_| std::fs::read_to_string(&file).is_ok_and(|s| s.contains("Purple")), "saved");
+}
+
+#[gpui::test]
+fn switching_language_relabels_the_window_and_is_remembered(cx: &mut TestAppContext) {
+    use crate::appearance::LanguageChoice;
+    let mut ui = setup(cx);
+    ui.ws_do(|ws, window, cx| ws.set_language(LanguageChoice::German, window, cx));
+    let more: Vec<String> = ui.cx.update(|_, cx| ui.ws.read(cx).more_menu(cx).iter().map(|i| i.label.to_string()).collect());
+    assert!(more.iter().any(|l| l == "Alles auswählen"), "{more:?}");
+    let search = ui.ws_read(|ws| ws.search.clone());
+    assert_eq!(ui.cx.update(|_, cx| search.read(cx).placeholder().to_string()), "Suchen");
+    let file = ui.root.join(".zen-state.json");
+    ui.wait(|_| std::fs::read_to_string(&file).is_ok_and(|s| s.contains("German")), "saved");
+    ui.ws_do(|ws, window, cx| ws.set_language(LanguageChoice::English, window, cx));
+    zen_core::i18n::set_thread_language(None);
 }
 
 fn fill_trash(ui: &Ui) -> PathBuf {
@@ -1047,4 +1160,56 @@ fn opening_a_file_updates_the_preview_pane(cx: &mut TestAppContext) {
     ui.ws_do(|ws, w, cx| ws.open_targets(targets, w, cx));
     ui.wait(|ui| ui.selected() == vec!["inside.txt"], "selected after listing");
     ui.wait(|ui| ui.pane() == "text:inside.txt", "preview follows a selection applied after listing");
+}
+
+#[gpui::test]
+fn trash_tab_reopens_after_a_restart(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let state = root.join("state.json");
+    std::fs::write(&state, r#"{"tabs":["zen://trash"]}"#).unwrap();
+    cx.executor().allow_parking();
+    cx.update(crate::init);
+    let fake = root.join(".fake-trash");
+    std::fs::create_dir_all(&fake).unwrap();
+    cx.update(|cx| cx.set_global(crate::folder_view::TrashConfig(zen_trash::TrashRoots::custom(vec![fake]))));
+    let (ws, vcx) = cx.add_window_view(|window, cx| Workspace::with_state_file(state, window, cx));
+    vcx.run_until_parked();
+    assert_eq!(vcx.update(|_, cx| ws.read(cx).current_path()), PathBuf::from(crate::folder_view::TRASH));
+}
+
+#[gpui::test]
+fn menu_taller_than_the_window_scrolls(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.ws_do(|ws, window, cx| {
+        let mut items: Vec<_> = (0..60).map(|i| crate::workspace::MenuItem::new(format!("Item {i}"), |_, _, _| {})).collect();
+        items.push(crate::workspace::MenuItem::new("Last", |ws, w, cx| ws.open_appearance(w, cx)));
+        ws.open_menu(gpui::point(gpui::px(100.), gpui::px(100.)), items, window, cx);
+    });
+    let height = ui.cx.update(|w, _| w.viewport_size().height);
+    let menu = ui.cx.debug_bounds("context-menu").expect("menu drawn");
+    assert!(menu.top() >= gpui::px(0.) && menu.bottom() <= height, "menu {menu:?} doesn't fit a window {height:?} high");
+
+    ui.cx.simulate_event(gpui::ScrollWheelEvent {
+        position: menu.center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(-10_000.))),
+        ..Default::default()
+    });
+    ui.cx.run_until_parked();
+    let last = ui.cx.debug_bounds("menu-item-last").expect("last item drawn");
+    assert!(last.bottom() <= height, "scrolling didn't bring the last item into view: {last:?}");
+    ui.cx.simulate_click(last.center(), gpui::Modifiers::default());
+    ui.cx.run_until_parked();
+    assert!(ui.ws_read(|ws| ws.appearance_open), "the last item couldn't be clicked");
+}
+
+#[gpui::test]
+fn gear_at_the_top_right_opens_appearance(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    let gear = ui.cx.debug_bounds("open-settings").expect("gear drawn");
+    let width = ui.cx.update(|w, _| w.viewport_size().width);
+    assert!(gear.right() > width - gpui::px(20.) && gear.top() < gpui::px(40.), "gear isn't at the top right: {gear:?}");
+    ui.cx.simulate_click(gear.center(), gpui::Modifiers::default());
+    ui.cx.run_until_parked();
+    assert!(ui.ws_read(|ws| ws.appearance_open));
 }
