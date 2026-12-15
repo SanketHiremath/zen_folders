@@ -97,9 +97,70 @@ pub fn unique_name(dir: &Path, name: &str) -> PathBuf {
         .unwrap_or(candidate)
 }
 
+/// Cloud-storage folders that exist under `home`: iCloud Drive plus the providers that macOS
+/// File Provider apps (Google Drive, Dropbox, OneDrive, Box…) mount in `~/Library/CloudStorage`.
+/// Returns `(label, folder)` pairs. Reads the disk, so call it off the render path.
+pub fn cloud_locations(home: &Path) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
+    if icloud.is_dir() {
+        out.push(("iCloud Drive".to_string(), icloud));
+    }
+    let mut found: Vec<(String, PathBuf)> = std::fs::read_dir(home.join("Library/CloudStorage"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().is_dir())
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    cloud_label(&name).map(|l| (l, e.path()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    out.extend(found);
+    out
+}
+
+/// Friendly label for a `~/Library/CloudStorage` folder name such as
+/// `GoogleDrive-me@example.com` or `OneDrive-Personal`.
+fn cloud_label(folder: &str) -> Option<String> {
+    if folder.starts_with('.') {
+        return None;
+    }
+    let (provider, account) = match folder.split_once('-') {
+        Some((p, a)) => (p, a),
+        None => (folder, ""),
+    };
+    let nice = match provider {
+        "GoogleDrive" => "Google Drive",
+        "OneDrive" => "OneDrive",
+        "Dropbox" => "Dropbox",
+        "Box" => "Box",
+        other => other,
+    };
+    // Dropbox/Box repeat the provider as the account; only show real account names.
+    let show_account = !account.is_empty() && account != provider && account != "Box";
+    Some(if show_account { format!("{nice} ({account})") } else { nice.to_string() })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_cloud_folders() {
+        let t = tempfile::tempdir().unwrap();
+        let cs = t.path().join("Library/CloudStorage");
+        std::fs::create_dir_all(cs.join("GoogleDrive-me@example.com")).unwrap();
+        std::fs::create_dir_all(cs.join("Dropbox")).unwrap();
+        std::fs::create_dir_all(cs.join("OneDrive-Personal")).unwrap();
+        std::fs::write(cs.join("stray-file"), b"").unwrap();
+        std::fs::create_dir_all(t.path().join("Library/Mobile Documents/com~apple~CloudDocs")).unwrap();
+        let labels: Vec<_> = cloud_locations(t.path()).into_iter().map(|x| x.0).collect();
+        assert_eq!(labels, ["iCloud Drive", "Dropbox", "Google Drive (me@example.com)", "OneDrive (Personal)"]);
+        assert!(cloud_locations(&t.path().join("none")).is_empty());
+    }
 
     #[test]
     fn parses_paths() {

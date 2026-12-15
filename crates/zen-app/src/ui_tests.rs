@@ -593,6 +593,18 @@ fn tag_toggle_updates_dots(cx: &mut TestAppContext) {
     ui.wait(|ui| !has_red(ui), "tag removed");
 }
 
+#[gpui::test]
+fn tag_menu_uses_system_language_names(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    ui.keys("end");
+    ui.ws_do(|ws, _, cx| {
+        ws.tag_labels = ["无", "灰色", "绿色", "紫色", "蓝色", "黄色", "红色", "橙色"].map(String::from).to_vec();
+        let labels: Vec<String> = ws.tag_items(cx).iter().map(|i| i.label.to_string()).collect();
+        assert!(labels.iter().any(|l| l == "🔵  蓝色"), "{labels:?}");
+        assert!(!labels.iter().any(|l| l.ends_with("Blue")), "{labels:?}");
+    });
+}
+
 fn fill_trash(ui: &Ui) -> PathBuf {
     let trash = ui.root.join(".fake-trash");
     std::fs::write(trash.join("old.txt"), b"old").unwrap();

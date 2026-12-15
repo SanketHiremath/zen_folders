@@ -83,6 +83,25 @@ pub fn standard_color(name: &str) -> TagColor {
     standard().into_iter().find(|t| t.name.eq_ignore_ascii_case(name)).map(|t| t.color).unwrap_or(TagColor::None)
 }
 
+// `labels` below is macOS's list of label names in the system language, indexed by Finder's colour
+// number (0 = none). It is empty if unavailable, which leaves the English names.
+
+/// The seven colour tags, in menu order, named as this Mac names them.
+pub fn standard_tags(labels: &[String]) -> [Tag; 7] {
+    standard().map(|t| {
+        let localized = labels.iter().enumerate().find(|(i, _)| TagColor::from_index(*i as u8) == t.color);
+        match localized {
+            Some((_, name)) => Tag { name: name.clone(), color: t.color },
+            None => t,
+        }
+    })
+}
+
+/// Colour of a tag known only by name, such as a sidebar favourite (localized or English).
+pub fn color_of(name: &str, labels: &[String]) -> TagColor {
+    standard_tags(labels).into_iter().find(|t| t.name == name).map(|t| t.color).unwrap_or_else(|| standard_color(name))
+}
+
 /// Parses the raw attribute bytes.
 pub fn parse(bytes: &[u8]) -> Vec<Tag> {
     match plist::Value::from_reader(std::io::Cursor::new(bytes)) {
@@ -100,7 +119,7 @@ pub fn read(path: &Path) -> Vec<Tag> {
 }
 
 /// Finder's sidebar tags (System Settings › Finder › Tags), falling back to the 7 colours.
-pub fn favorites() -> Vec<String> {
+pub fn favorites(labels: &[String]) -> Vec<String> {
     let out = Command::new("/usr/bin/defaults").args(["export", "com.apple.finder", "-"]).output();
     let names: Vec<String> = out
         .ok()
@@ -110,7 +129,7 @@ pub fn favorites() -> Vec<String> {
         .map(|a| a.iter().filter_map(|v| v.as_string()).filter(|s| !s.is_empty()).map(str::to_owned).collect())
         .unwrap_or_default();
     if names.is_empty() {
-        standard().into_iter().map(|t| t.name).collect()
+        standard_tags(labels).into_iter().map(|t| t.name).collect()
     } else {
         names
     }
@@ -154,11 +173,34 @@ mod tests {
         assert_eq!(read(&f).len(), 3);
     }
 
+    fn chinese() -> Vec<String> {
+        ["无", "灰色", "绿色", "紫色", "蓝色", "黄色", "红色", "橙色"].map(String::from).to_vec()
+    }
+
+    #[test]
+    fn localized_names_have_colours() {
+        assert_eq!(color_of("蓝色", &chinese()), TagColor::Blue);
+        assert_eq!(color_of("橙色", &chinese()), TagColor::Orange);
+        // English names still work, and unknown or "no colour" names stay uncoloured.
+        assert_eq!(color_of("Blue", &chinese()), TagColor::Blue);
+        assert_eq!(color_of("无", &chinese()), TagColor::None);
+        assert_eq!(color_of("Client X", &chinese()), TagColor::None);
+        assert_eq!(color_of("Red", &[]), TagColor::Red);
+    }
+
+    #[test]
+    fn standard_tags_use_the_system_names() {
+        let tags = standard_tags(&chinese());
+        assert_eq!(tags[0], Tag { name: "红色".into(), color: TagColor::Red });
+        assert_eq!(tags[4], Tag { name: "蓝色".into(), color: TagColor::Blue });
+        assert_eq!(standard_tags(&[]), standard());
+    }
+
     #[test]
     fn colours_and_favorites() {
         assert_eq!(standard_color("purple"), TagColor::Purple);
         assert_eq!(Tag::parse("Green").color, TagColor::Green);
         assert!(TagColor::None.rgb().is_none());
-        assert!(!favorites().is_empty());
+        assert!(!favorites(&[]).is_empty());
     }
 }

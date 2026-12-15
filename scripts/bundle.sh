@@ -18,6 +18,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>Zen Folders</string>
   <key>CFBundleIdentifier</key><string>dev.zen.folders</string>
   <key>CFBundleExecutable</key><string>zen</string>
+  <!-- Lets macOS return tag colour names in the system language. -->
+  <key>CFBundleAllowMixedLocalizations</key><true/>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>

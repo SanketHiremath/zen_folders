@@ -14,7 +14,7 @@ macro_rules! icons {
 icons!(
     "back", "forward", "up", "refresh", "search", "plus", "cut", "copy", "paste", "rename",
     "trash", "sort", "view", "details", "chevron-right", "chevron-down", "eject", "star", "home",
-    "close", "pause", "play", "drive", "usb", "more", "monitor", "properties", "new-folder", "pane", "filter", "share",
+    "close", "pause", "play", "drive", "cloud", "usb", "more", "monitor", "properties", "new-folder", "pane", "filter", "share",
 );
 
 pub struct Assets;

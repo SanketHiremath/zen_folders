@@ -135,6 +135,8 @@ pub struct Workspace {
     pub editing_address: bool,
     pub search: Entity<TextInput>,
     pub volumes: Vec<Volume>,
+    /// iCloud Drive, Google Drive, Dropbox… folders found on this Mac (label, folder).
+    pub cloud: Vec<(String, PathBuf)>,
     _devices: Option<DeviceMonitor>,
     pub state: AppState,
     state_path: PathBuf,
@@ -155,6 +157,8 @@ pub struct Workspace {
     pub trash_count: Option<usize>,
     /// Finder's sidebar tags.
     pub favorite_tags: Vec<String>,
+    /// Colour-tag names in the system language, indexed by Finder colour number.
+    pub tag_labels: Vec<String>,
     pub update: crate::updater::UpdateState,
     pub update_cfg: zen_update::Config,
     last_menu_pos: Point<Pixels>,
@@ -271,6 +275,7 @@ impl Workspace {
             editing_address: false,
             search,
             volumes,
+            cloud: zen_core::paths::cloud_locations(&zen_core::paths::home()),
             _devices: Some(monitor),
             state,
             state_path,
@@ -288,6 +293,7 @@ impl Workspace {
             search_debounce: None,
             trash_count: None,
             favorite_tags: zen_core::tags::standard().into_iter().map(|t| t.name).collect(),
+            tag_labels: zen_mac::tags::localized_labels(),
             update: Default::default(),
             update_cfg: Self::update_config(),
             last_menu_pos: Point::default(),
@@ -317,7 +323,8 @@ impl Workspace {
         ws.update_preview(cx);
         ws.refresh_trash_count(cx);
         ws.start_update_timer(cx);
-        let favs = cx.background_executor().spawn(async { zen_core::tags::favorites() });
+        let labels = ws.tag_labels.clone();
+        let favs = cx.background_executor().spawn(async move { zen_core::tags::favorites(&labels) });
         cx.spawn(async move |this, cx| {
             let favs = favs.await;
             let _ = this.update(cx, |this, cx| {
@@ -466,6 +473,9 @@ impl Workspace {
     pub fn path_label(&self, p: &Path) -> String {
         if let Some(v) = self.volumes.iter().find(|v| v.mount_point == p) {
             return v.name.clone();
+        }
+        if let Some((label, _)) = self.cloud.iter().find(|(_, c)| c == p) {
+            return label.clone();
         }
         zen_core::paths::display_name(p, &self.root_name())
     }
@@ -1378,12 +1388,12 @@ impl Workspace {
     }
 
     /// Tag row: the 7 colours plus custom tags already used in the selection/folder.
-    fn tag_items(&self, cx: &App) -> Vec<MenuItem> {
+    pub(crate) fn tag_items(&self, cx: &App) -> Vec<MenuItem> {
         let v = self.view(cx).read(cx);
         let sel: Vec<String> = v.selected_entries().iter().map(|e| e.name.to_string()).collect();
         let sel_tags: Vec<Vec<String>> = sel.iter().map(|n| v.tags_for(n).into_iter().map(|t| t.name).collect()).collect();
         let all_have = |tag: &str| !sel_tags.is_empty() && sel_tags.iter().all(|ts| ts.iter().any(|t| t.eq_ignore_ascii_case(tag)));
-        let mut names: Vec<(String, &'static str)> = zen_core::tags::standard()
+        let mut names: Vec<(String, &'static str)> = zen_core::tags::standard_tags(&self.tag_labels)
             .into_iter()
             .map(|t| {
                 let dot = match t.color {
@@ -1751,6 +1761,7 @@ impl Workspace {
             }
         }
         self.volumes.sort_by(|a, b| b.is_root.cmp(&a.is_root).then(a.name.cmp(&b.name)));
+        self.cloud = zen_core::paths::cloud_locations(&zen_core::paths::home());
         let vols = self.volumes.clone();
         for t in &self.tabs {
             t.view.update(cx, |v, cx| v.set_volumes(vols.clone(), cx));

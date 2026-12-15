@@ -3,8 +3,15 @@
 use crate::MacError;
 use objc2::rc::autoreleasepool;
 use objc2::runtime::AnyObject;
+use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSArray, NSString, NSURLTagNamesKey, NSURL};
 use std::path::Path;
+
+/// Finder's colour-label names in the system language, indexed by colour number (0 = none).
+/// Localized only when the app bundle sets `CFBundleAllowMixedLocalizations`.
+pub fn localized_labels() -> Vec<String> {
+    autoreleasepool(|_| NSWorkspace::sharedWorkspace().fileLabels().iter().map(|s| s.to_string()).collect())
+}
 
 /// Replaces the tags on `path` with `names` (empty clears them).
 pub fn set_tags(path: &Path, names: &[String]) -> Result<(), MacError> {

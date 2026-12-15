@@ -592,9 +592,17 @@ impl Workspace {
                 trash(),
                 is_trash(&cur),
             ))
+            .when(!self.cloud.is_empty(), |d| {
+                d.child(section("Cloud")).children(
+                    self.cloud
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (label, path))| item(ElementId::Name(format!("cloud-{i}").into()), "cloud", label.clone(), path.clone(), cur == *path)),
+                )
+            })
             .child(section("Tags"))
             .children(self.favorite_tags.iter().enumerate().map(|(i, name)| {
-                let color = zen_core::tags::standard_color(name).rgb();
+                let color = zen_core::tags::color_of(name, &self.tag_labels).rgb();
                 let n2 = name.clone();
                 div()
                     .id(("tag", i))
