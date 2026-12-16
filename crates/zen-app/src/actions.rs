@@ -54,6 +54,7 @@ actions!(
         QuickLook,
         About,
         ShowAppearance,
+        WhatsNew,
         Share,
         ToggleSplit,
         FocusOtherPane,

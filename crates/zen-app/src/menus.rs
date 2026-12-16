@@ -10,6 +10,7 @@ pub fn install(cx: &mut App) {
             name: "Zen Folders".into(),
             items: vec![
                 MenuItem::action(tr("About Zen Folders"), actions::About),
+                MenuItem::action(tr("What's New…"), actions::WhatsNew),
                 MenuItem::action(tr("Appearance…"), actions::ShowAppearance),
                 MenuItem::action(tr("Check for Updates…"), actions::CheckForUpdates),
                 MenuItem::action(tr("Automatically Check for Updates (On/Off)"), actions::ToggleAutoUpdate),

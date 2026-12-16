@@ -18,6 +18,7 @@ mod text_input;
 mod theme;
 mod thumbs;
 mod updater;
+mod whats_new;
 mod workspace;
 
 #[cfg(test)]

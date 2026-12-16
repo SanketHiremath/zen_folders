@@ -82,6 +82,8 @@ pub struct AppState {
     pub sidebar_width: f32,
     pub appearance: crate::appearance::Appearance,
     pub language: crate::appearance::LanguageChoice,
+    /// The version whose "What's new" has been shown or skipped.
+    pub last_seen_version: Option<String>,
 }
 
 impl Default for AppState {
@@ -111,6 +113,7 @@ impl Default for AppState {
             sidebar_width: crate::workspace::SIDEBAR_W,
             appearance: Default::default(),
             language: Default::default(),
+            last_seen_version: None,
         }
     }
 }

@@ -593,6 +593,7 @@ impl Render for Workspace {
             .children(self.render_props(&t, cx))
             .children(self.render_batch_rename(&t, cx))
             .children(self.render_appearance(cx))
+            .children(self.render_whats_new(window, cx))
             .children(self.render_menu(&t, window, cx))
     }
 }

@@ -87,6 +87,12 @@ the key. Add each new string to `crates/zen-core/src/i18n.txt` as
 `English|中文|日本語|Deutsch`. A test fails if a key used in the code is missing from the catalog
 or a translation's placeholders don't match.
 
+## What's new
+
+`notes()` in `crates/zen-app/src/whats_new.rs` lists the changes shown once after an update
+(and under **Zen Folders ▸ What's New…**). Rewrite it for each release, and add the new strings to
+`i18n.txt`. Existing installs see it once per version; fresh installs don't.
+
 ## Tests
 
 ```bash

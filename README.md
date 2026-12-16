@@ -38,8 +38,28 @@ already know. It's designed to look modern and feel at home on macOS.
   date or size.
 - **Make it yours:** follow your Mac or pick light, dark or dark gray, choose an accent colour
   and a background tint, or use your own picture as the background (the gear at the top right, or **⌘,**).
+  See [Make it yours](#make-it-yours) below.
 - **Your language:** English, 中文 (simplified Chinese), 日本語 and Deutsch. It follows your
   Mac's language, or you can pick one in the same window (**⌘,**).
+
+### Make it yours
+
+<p align="center">
+  <img src="docs/screenshots/background.png" alt="Zen Folders with a desert road picture as the background (strength: Strong) and an orange accent colour" width="900">
+</p>
+
+Click the gear at the top right of the window (or press **⌘,**) to open **Appearance**:
+
+<p align="center">
+  <img src="docs/screenshots/appearance.png" alt="The Appearance window with language, theme, accent colour, background tint and background image" width="900">
+</p>
+
+- **Theme:** follow your Mac, or pick light, dark or dark gray.
+- **Accent colour and background tint:** seven accent colours, plus an optional tint for the whole window.
+- **Background image:** choose any picture and set how strongly it shows through
+  (Subtle, Medium or Strong).
+- **Language:** System, English, 中文, 日本語 or Deutsch.
+- **Reset to default** puts everything back.
 
 ### Work with two folders at once
 
@@ -55,7 +75,7 @@ already know. It's designed to look modern and feel at home on macOS.
 ### See what's inside without opening anything
 
 <p align="center">
-  <img src="docs/screenshots/photos.png" alt="Photos in icon view with a large preview" width="900">
+  <img src="docs/screenshots/photos.png" alt="Photo thumbnails in icon view with a large preview" width="900">
 </p>
 
 - **Preview pane:** see photos, PDFs, documents, videos and code (in colour) right next to
@@ -95,7 +115,9 @@ already know. It's designed to look modern and feel at home on macOS.
   **restore** it in one click.
 - **Open in Zen Folders** from Finder's right-click menu, and **share** files with AirDrop,
   Mail or Messages.
-- **Update notifications:** Zen Folders tells you when a new version is available.
+- **Update notifications:** Zen Folders tells you when a new version is available, and a
+  **What's New** window shows what changed the first time you open an updated version. You can
+  reopen it any time from the app menu.
 
 ---
 

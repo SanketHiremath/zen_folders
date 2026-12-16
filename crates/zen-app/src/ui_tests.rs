@@ -1224,3 +1224,25 @@ fn properties_folder_count_survives_a_language_change(cx: &mut TestAppContext) {
     assert_eq!(ui.ws_read(|ws| ws.props.as_ref().and_then(|p| p.subfolders())), Some(0));
     zen_core::i18n::set_thread_language(None);
 }
+
+#[gpui::test]
+fn whats_new_is_shown_once_after_an_update(cx: &mut TestAppContext) {
+    let mut ui = setup(cx);
+    assert!(!ui.ws_read(|ws| ws.whats_new_open), "tests never start with the window open");
+    // A fresh install is told nothing, but remembers the version.
+    ui.ws_do(|ws, w, cx| ws.announce_new_version(false, w, cx));
+    assert!(!ui.ws_read(|ws| ws.whats_new_open));
+    assert_eq!(ui.ws_read(|ws| ws.state.last_seen_version.clone()).as_deref(), Some(crate::updater::CURRENT));
+    // An older version was seen before.
+    ui.ws_do(|ws, w, cx| {
+        ws.state.last_seen_version = Some("1.2.0".into());
+        ws.announce_new_version(true, w, cx);
+    });
+    assert!(ui.ws_read(|ws| ws.whats_new_open));
+    assert_eq!(ui.ws_read(|ws| ws.state.last_seen_version.clone()).as_deref(), Some(crate::updater::CURRENT));
+    ui.keys("escape");
+    assert!(!ui.ws_read(|ws| ws.whats_new_open), "Esc closes it");
+    // The next launch is quiet.
+    ui.ws_do(|ws, w, cx| ws.announce_new_version(true, w, cx));
+    assert!(!ui.ws_read(|ws| ws.whats_new_open));
+}

@@ -345,3 +345,19 @@ This archive format isn't supported|不支持此压缩格式|この形式は未�
 Zen needs Full Disk Access to show the Trash|需要“完全磁盘访问权限”才能显示废纸篓|ゴミ箱の表示にはフルディスクアクセスが必要です|Für den Papierkorb ist Festplattenvollzugriff nötig
 The original location of "{0}" is unknown|“{0}”的原始位置未知|「{0}」の元の場所が不明です|Ursprungsort von „{0}“ ist unbekannt
 The latest release is missing its installer files|最新版本缺少安装文件|最新リリースにインストーラーがありません|Im neuesten Release fehlen die Installationsdateien
+What's New…|新功能…|新機能…|Neuigkeiten …
+What's new in Zen Folders {0}|Zen Folders {0} 的新功能|Zen Folders {0} の新機能|Neu in Zen Folders {0}
+Make it yours|个性化外观|見た目をカスタマイズ|Nach Ihrem Geschmack
+Pick a theme, an accent colour, a background tint or your own background picture. Open it with the gear at the top right, or ⌘,.|可选主题、强调色、背景色调或自定义背景图片。点击右上角的齿轮或按 ⌘, 打开。|テーマ、アクセントカラー、背景の色合い、お好きな背景画像を選べます。右上の歯車、または ⌘, で開きます。|Design, Akzentfarbe, Hintergrundton oder ein eigenes Hintergrundbild wählen. Zu öffnen über das Zahnrad oben rechts oder mit ⌘,.
+Rename many files at once|批量重命名多个文件|複数のファイルをまとめて名前変更|Viele Dateien auf einmal umbenennen
+Select several items and press F2 to replace text or number them. Undo brings every name back.|选中多个项目后按 F2，可替换文字或按序编号。撤销可恢复所有名称。|複数の項目を選んで F2 を押すと、文字列の置換や連番付けができます。取り消すとすべて元の名前に戻ります。|Mehrere Objekte auswählen und F2 drücken, um Text zu ersetzen oder zu nummerieren. Mit Rückgängig kommen alle Namen zurück.
+Photo thumbnails|照片缩略图|写真のサムネイル|Foto-Vorschaubilder
+Icon view now shows small previews of your photos, videos and PDFs.|图标视图现在会显示照片、视频和 PDF 的缩略图。|アイコン表示で、写真・ビデオ・PDF の縮小プレビューが表示されます。|Die Symbolansicht zeigt jetzt Vorschaubilder von Fotos, Videos und PDFs.
+Open in a new tab|在新标签页中打开|新しいタブで開く|In neuem Tab öffnen
+Double-click a folder with ⌘ held, or middle-click it, to open it in a new tab.|按住 ⌘ 双击文件夹，或用鼠标中键点击，即可在新标签页中打开。|⌘ を押しながらダブルクリックするか中ボタンでクリックすると、フォルダが新しいタブで開きます。|Ordner mit gedrückter ⌘-Taste doppelklicken oder mit der mittleren Maustaste anklicken, um ihn in einem neuen Tab zu öffnen.
+Languages|多语言支持|多言語対応|Mehrere Sprachen
+Zen Folders now speaks English, 中文, 日本語 and Deutsch, following your Mac's language.|Zen Folders 现已支持 English、中文、日本語和 Deutsch，并跟随 Mac 的系统语言。|Zen Folders が English・中文・日本語・Deutsch に対応し、Mac の言語に合わせて表示されます。|Zen Folders spricht jetzt English, 中文, 日本語 und Deutsch und folgt der Sprache des Macs.
+Cloud in the sidebar|侧边栏中的云盘|サイドバーにクラウド|Cloud in der Seitenleiste
+iCloud Drive and your other cloud folders now have their own section.|iCloud 云盘和其他云存储文件夹现在有了单独的分区。|iCloud Drive などのクラウドフォルダ専用のセクションが追加されました。|iCloud Drive und andere Cloud-Ordner haben jetzt einen eigenen Bereich.
+Long names fit|长名称显示更整齐|長い名前もきれいに表示|Lange Namen passen
+Long file and folder names now end in … instead of being cut off, including Chinese and Japanese ones.|过长的文件名和文件夹名现在以“…”结尾而不是被截断，中日文名称也一样。|長いファイル名・フォルダ名は途中で切れず「…」で省略されます。日本語や中国語の名前も同様です。|Lange Datei- und Ordnernamen enden jetzt mit „…“ statt abgeschnitten zu werden, auch chinesische und japanische.

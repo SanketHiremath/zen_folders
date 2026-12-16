@@ -159,6 +159,8 @@ pub struct Workspace {
     pub batch: Option<crate::batch_rename::BatchRename>,
     pub appearance_open: bool,
     pub appearance_focus: FocusHandle,
+    pub whats_new_open: bool,
+    pub whats_new_focus: FocusHandle,
     pub banner: Option<(String, Instant)>,
     pub conflict_apply_all: bool,
     pub preview: Entity<PreviewPane>,
@@ -201,6 +203,7 @@ impl Workspace {
 
     /// Opens the workspace with state loaded from, and saved to, `state_path`.
     pub fn with_state_file(state_path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let existing_install = state_path.exists();
         let state = AppState::load_from(&state_path);
         // Before anything builds text.
         state.language.apply();
@@ -305,6 +308,8 @@ impl Workspace {
             batch: None,
             appearance_open: false,
             appearance_focus: cx.focus_handle(),
+            whats_new_open: false,
+            whats_new_focus: cx.focus_handle(),
             banner: None,
             conflict_apply_all: false,
             preview,
@@ -345,6 +350,9 @@ impl Workspace {
         ws.update_preview(cx);
         ws.refresh_trash_count(cx);
         ws.start_update_timer(cx);
+        if !cfg!(test) {
+            ws.announce_new_version(existing_install, window, cx);
+        }
         let labels = ws.tag_labels.clone();
         let favs = cx.background_executor().spawn(async move { zen_core::tags::favorites(&labels) });
         cx.spawn(async move |this, cx| {
@@ -2052,6 +2060,7 @@ impl Workspace {
             .on_action(cx.listener(Self::new_file))
             .on_action(cx.listener(Self::properties))
             .on_action(cx.listener(|this, _: &ShowAppearance, window, cx| this.open_appearance(window, cx)))
+            .on_action(cx.listener(|this, _: &WhatsNew, window, cx| this.open_whats_new(window, cx)))
             .on_action(cx.listener(Self::copy_path))
             .on_action(cx.listener(Self::open_in_terminal))
             .on_action(cx.listener(Self::reveal_in_finder))
