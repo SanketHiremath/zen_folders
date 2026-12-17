@@ -10,8 +10,6 @@ zen-archive.workspace = true
 thiserror.workspace = true
 crossbeam-channel.workspace = true
 xattr = "1"
-
-[dev-dependencies]
 tempfile.workspace = true
 
 [lints]

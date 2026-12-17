@@ -5,7 +5,7 @@ use crate::{
 use crossbeam_channel::{RecvTimeoutError, Sender};
 use std::collections::HashSet;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::{Error, ErrorKind, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -462,7 +462,6 @@ fn transfer_all(ctx: &mut Ctx, job: &Job, mode: Mode, summary: &mut Summary) {
 
 fn transfer(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<Outcome, OpsError> {
     let mut dst = dst.to_path_buf();
-    let mut overwrite = false;
     if fs::symlink_metadata(&dst).is_ok() {
         if same_file(src, &dst) {
             return Ok(Outcome::Skipped);
@@ -475,13 +474,8 @@ fn transfer(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<Outcome
                 dst = unique_name(&parent, &name);
             }
             ConflictChoice::Replace => {
-                let both_dirs = is_real_dir(src) && is_real_dir(&dst);
-                if both_dirs {
-                    merge_dir(ctx, src, &dst, mode)?;
-                    return Ok(Outcome::Overwrote(dst));
-                }
-                remove_any(&dst)?;
-                overwrite = true;
+                replace(ctx, src, &dst, mode)?;
+                return Ok(Outcome::Overwrote(dst));
             }
         }
     }
@@ -490,7 +484,6 @@ fn transfer(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<Outcome
         Mode::Move => move_path_ctx(ctx, src, &dst),
     };
     match result {
-        Ok(()) if overwrite => Ok(Outcome::Overwrote(dst)),
         Ok(()) => Ok(Outcome::New(dst)),
         Err(e) => {
             // Never leave a half-written destination behind (the source is untouched).
@@ -500,6 +493,33 @@ fn transfer(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<Outcome
             Err(e)
         }
     }
+}
+
+/// Keep the existing destination until the incoming item is ready to take its place.
+fn replace(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<(), OpsError> {
+    ctx.check()?;
+    // A file and a directory cannot replace one another with an atomic rename.
+    match (fs::symlink_metadata(src)?.is_dir(), fs::symlink_metadata(dst)?.is_dir()) {
+        (true, true) => return merge_dir(ctx, src, dst, mode),
+        (true, false) => return Err(Error::from(ErrorKind::NotADirectory).into()),
+        (false, true) => return Err(Error::from(ErrorKind::IsADirectory).into()),
+        (false, false) => {}
+    }
+    if mode == Mode::Move && try_rename(ctx, src, dst)? {
+        return Ok(());
+    }
+
+    // Stage on the destination volume so the final rename is atomic. On error or
+    // cancellation the temporary directory owns only the incomplete replacement.
+    let staging = tempfile::tempdir_in(dst.parent().ok_or(OpsError::NoDestination)?)?;
+    let incoming = staging.path().join("incoming");
+    copy_tree(ctx, src, &incoming)?;
+    ctx.check()?;
+    fs::rename(&incoming, dst)?;
+    if mode == Mode::Move {
+        remove_any(src)?;
+    }
+    Ok(())
 }
 
 /// Folder conflict with "Replace": merge children into the existing folder, Explorer style.
@@ -525,6 +545,15 @@ fn merge_dir(ctx: &mut Ctx, src: &Path, dst: &Path, mode: Mode) -> Result<(), Op
 }
 
 fn move_path_ctx(ctx: &mut Ctx, src: &Path, dst: &Path) -> Result<(), OpsError> {
+    if !try_rename(ctx, src, dst)? {
+        copy_tree(ctx, src, dst)?;
+        remove_any(src)?;
+    }
+    Ok(())
+}
+
+/// Returns false only when the move needs a cross-volume copy.
+fn try_rename(ctx: &mut Ctx, src: &Path, dst: &Path) -> Result<bool, OpsError> {
     match fs::rename(src, dst) {
         Ok(()) => {
             let (b, i) = tree_size(dst);
@@ -532,13 +561,9 @@ fn move_path_ctx(ctx: &mut Ctx, src: &Path, dst: &Path) -> Result<(), OpsError> 
             ctx.progress.items_done += i;
             ctx.progress.current = dst.to_path_buf();
             ctx.emit(false);
-            Ok(())
+            Ok(true)
         }
-        Err(e) if e.raw_os_error() == Some(libc_exdev()) => {
-            copy_tree(ctx, src, dst)?;
-            remove_any(src)?;
-            Ok(())
-        }
+        Err(e) if e.raw_os_error() == Some(libc_exdev()) => Ok(false),
         Err(e) => Err(e.into()),
     }
 }

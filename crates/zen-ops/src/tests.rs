@@ -88,6 +88,80 @@ fn conflict_policies() {
     assert!(s.undo.is_none(), "overwrites are not undoable");
 }
 
+fn answer_replace(kind: JobKind, src: &Path, dest: &Path, before_reply: impl Fn(&JobHandle)) -> Summary {
+    let (tx, rx) = crossbeam_channel::unbounded();
+    let h = OpsQueue::new(tx).submit(job(kind, &[src], Some(dest), ConflictPolicy::Ask));
+    loop {
+        match rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+            OpsEvent::Conflict { .. } => {
+                before_reply(&h);
+                h.resolve(ConflictReply { choice: ConflictChoice::Replace, apply_to_all: false });
+            }
+            OpsEvent::Finished { summary, .. } => return summary,
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn replace_keeps_destination_if_source_disappears() {
+    for kind in [JobKind::Copy, JobKind::Move] {
+        let (_t, a, b) = setup();
+        let src = a.join("report.txt");
+        let dst = b.join("report.txt");
+        fs::write(&src, b"new").unwrap();
+        fs::write(&dst, b"old").unwrap();
+        let summary = answer_replace(kind, &src, &b, |_| fs::rename(&src, a.join("renamed.txt")).unwrap());
+        assert_eq!(summary.failures.len(), 1);
+        assert!(summary.outputs.is_empty() && summary.undo.is_none());
+        assert_eq!(fs::read(&dst).unwrap(), b"old");
+        assert_eq!(fs::read(a.join("renamed.txt")).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&b).unwrap().count(), 1);
+    }
+}
+
+#[test]
+fn cancelling_at_replace_keeps_both_files() {
+    for kind in [JobKind::Copy, JobKind::Move] {
+        let (_t, a, b) = setup();
+        fs::write(a.join("x"), b"new").unwrap();
+        fs::write(b.join("x"), b"old").unwrap();
+        let summary = answer_replace(kind, &a.join("x"), &b, JobHandle::cancel);
+        assert!(summary.cancelled && summary.failures.is_empty());
+        assert!(summary.outputs.is_empty() && summary.undo.is_none());
+        assert_eq!(fs::read(a.join("x")).unwrap(), b"new");
+        assert_eq!(fs::read(b.join("x")).unwrap(), b"old");
+    }
+}
+
+#[test]
+fn replace_preserves_both_items_on_file_folder_conflicts() {
+    let (_t, a, b) = setup();
+    fs::write(a.join("x"), b"file").unwrap();
+    fs::create_dir(b.join("x")).unwrap();
+    fs::write(b.join("x/child"), b"child").unwrap();
+    for (src, dest) in [(&a, &b), (&b, &a)] {
+        let (s, _) = run_blocking(job(JobKind::Copy, &[&src.join("x")], Some(dest), ConflictPolicy::Replace));
+        assert_eq!(s.failures.len(), 1);
+        assert_eq!(fs::read(a.join("x")).unwrap(), b"file");
+        assert_eq!(fs::read(b.join("x/child")).unwrap(), b"child");
+    }
+}
+
+#[test]
+fn replace_by_move_replaces_the_link_not_its_target() {
+    let (_t, a, b) = setup();
+    fs::write(a.join("x"), b"new").unwrap();
+    fs::write(b.join("original"), b"old").unwrap();
+    std::os::unix::fs::symlink("original", b.join("x")).unwrap();
+    let (s, _) = run_blocking(job(JobKind::Move, &[&a.join("x")], Some(&b), ConflictPolicy::Replace));
+    assert!(s.failures.is_empty() && s.undo.is_none());
+    assert_eq!(s.outputs, vec![b.join("x")]);
+    assert!(!a.join("x").exists());
+    assert_eq!(fs::read(b.join("x")).unwrap(), b"new");
+    assert_eq!(fs::read(b.join("original")).unwrap(), b"old");
+}
+
 #[test]
 fn replace_merges_folders() {
     let (_t, a, b) = setup();
